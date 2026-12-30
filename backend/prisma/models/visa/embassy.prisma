@@ -1,0 +1,21 @@
+// Embassies that the DIE Request Letter is addressed to (PP-1373). Each embassy belongs to
+// one country (the Departure Country chosen on the Entry Visa application). Embassies are
+// deactivated, never deleted, so old applications keep their reference.
+model Embassy {
+  id           String   @id @default(uuid())
+  country      String
+  name         String
+  addressLine1 String
+  addressLine2 String?
+  isActive     Boolean  @default(true)
+  createdBy    String?
+  updatedBy    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  candidateVisaImmigrations CandidateVisaImmigration[]
+  employeeVisaImmigrations  EmployeeVisaImmigration[]
+
+  @@unique([country, name])
+  @@index([country, isActive])
+}

@@ -1,0 +1,368 @@
+model PerformanceReview {
+  id            String   @id @default(uuid())
+
+  supervisorId  String
+  employeeId    String
+
+  rating        Int
+  remarks       String?
+  evaluationData Json?
+  reviewPeriod  String
+  type          ReviewType @default(PROBATION)
+
+  status        ReviewStatus @default(DRAFT)
+  
+  // Promotion & Salary recommendations
+  isPromotionRecommended Boolean @default(false)
+  isSalaryAdjustmentRecommended Boolean @default(false)
+  salaryIncrementAmount Float?
+  recommendedDesignationId String?
+  recommendedDesignation   Designation? @relation(fields: [recommendedDesignationId], references: [id])
+  effectiveDate     DateTime?
+
+  isDivisionApproved Boolean @default(false)
+  divisionApprovedAt DateTime?
+  divisionComment    String?
+  isDivisionRequestedCorrections Boolean @default(false)
+  divisionRequestedCorrectionsAt DateTime?
+
+  // 🔥 Employee acknowledgement
+  isEmployeeAcknowledged Boolean @default(false)
+  employeeAcknowledgedAt DateTime?
+  employeeComment        String?
+  isOneOnOneDiscussion   Boolean @default(false)
+
+  // Cancel / Withdraw
+  cancelWithdrawType            CancelWithdrawType?
+  cancelWithdrawStatus           CancelWithdrawStatus @default(NONE)
+  cancelWithdrawReason           String?
+  cancelWithdrawRequestedById    String?   @db.Uuid
+  cancelWithdrawRequestedBy      User?     @relation("PerformanceReviewCancelWithdrawRequestedBy", fields: [cancelWithdrawRequestedById], references: [id])
+  cancelWithdrawRequestedAt      DateTime?
+  cancelWithdrawDecisionById     String?   @db.Uuid
+  cancelWithdrawDecisionBy       User?     @relation("PerformanceReviewCancelWithdrawDecisionBy", fields: [cancelWithdrawDecisionById], references: [id])
+  cancelWithdrawDecisionAt       DateTime?
+  cancelWithdrawDecisionComment  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  confirmations EmployeeConfirmation[]
+  pips          EmployeePIP[]
+  contractRenewals EmployeeContractRenewal[]
+  allowanceLetter  ContractAllowanceLetter?
+  discontinuation  EmployeeDiscontinuation?
+
+  supervisor Employee @relation("SupervisorReview", fields: [supervisorId], references: [id])
+  employee   Employee @relation("EmployeeReview", fields: [employeeId], references: [id])
+
+  @@index([employeeId])
+  @@index([supervisorId])
+  @@index([status])
+  @@index([reviewPeriod])
+  @@index([isDivisionApproved])
+
+}
+
+enum ReviewStatus {
+  DRAFT
+  PENDING_EMPLOYEE_ACKNOWLEDGEMENT
+  PENDING_DIVISION_APPROVAL
+  CORRECTION_REQUIRED
+  APPROVED_BY_DIVISION
+  REJECTED
+  PENDING_EMPLOYEE_FINAL_SIGN_OFF
+  PENDING_DIVISION_FINAL_APPROVAL
+  CANCELLED
+}
+
+enum ReviewType {
+  PROBATION
+  CONTRACT_RENEWAL
+  ANNUAL_PERFORMANCE
+  ADHOC
+}
+
+model EmployeeConfirmation {
+  id            String   @id @default(uuid())
+
+  employeeId    String
+  reviewId      String
+  supervisorId  String
+
+  ratingSnapshot Int
+  comment       String?
+
+  isSalaryIncrement Boolean @default(false)
+  salaryIncrementAmount Float?
+  isPromotion       Boolean @default(false)
+
+  recommendedStatus EmploymentStatus
+  
+  // Carried over from PerformanceReview
+  recommendedDesignationId String?
+  recommendedDesignation   Designation? @relation(fields: [recommendedDesignationId], references: [id])
+  effectiveDate     DateTime?
+
+  // 🔥 NEW: Employee acknowledgement
+  isEmployeeAcknowledged Boolean @default(false)
+  employeeAcknowledgedAt DateTime?
+  employeeComment        String?
+  isOneOnOneDiscussion   Boolean @default(false)
+
+  // Division approval
+  isDivisionApproved Boolean @default(false)
+  divisionComment    String?
+  divisionApprovedAt DateTime?
+  isDivisionRequestedCorrections Boolean @default(false)
+  divisionRequestedCorrectionsAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  employee   Employee @relation(fields: [employeeId], references: [id])
+  review     PerformanceReview @relation(fields: [reviewId], references: [id])
+
+  changeLogs ConfirmationChangeLog[]
+
+  @@unique([reviewId])
+}
+
+/// Tracks salary increment and promotion changes applied by HR Ops
+model ConfirmationChangeLog {
+  id              String   @id @default(uuid())
+  confirmationId  String
+  employeeId      String
+
+  previousSalary  String
+  newSalary       String
+  salaryIncrementAmount Float?
+
+  previousLevel   String?
+  previousDesignationTitle String?
+  newLevel        String?
+  newDesignationTitle     String?
+
+  appliedAt       DateTime @default(now())
+
+  /// S3 key of generated confirmation-of-salary-increment letter (when salary increment was applied)
+  documentFileKey String?
+
+  /// Type of document (PROB-CONF, SAL-INC-CONF, PERF-PROMO)
+  documentType    String?
+
+  /// Senior Manager HR approval (Ok To Proceed)
+  approvedBySeniorManagerId   String?
+  approvedBySeniorManagerAt   DateTime?
+  signedDocumentFileKey       String?
+  effectiveDate               DateTime?
+  
+  terminationDate       DateTime?
+  lastWorkingDate        DateTime?
+  contractClause        String?
+  requestorName         String?
+  requestorAddress      String?
+
+  confirmation EmployeeConfirmation @relation(fields: [confirmationId], references: [id], onDelete: Cascade)
+  employee    Employee             @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([confirmationId])
+  @@index([employeeId])
+  @@index([appliedAt])
+}
+
+model EmployeePIP {
+  id            String   @id @default(uuid())
+
+  employeeId    String
+  supervisorId  String
+  reviewId      String?
+  behavioralIssueId String?
+
+  reason        String
+  startDate     DateTime
+  endDate       DateTime
+  durationDays  Int
+
+  status        PIPStatus @default(ACTIVE)
+
+  improvementNotes String?
+  isImproved    Boolean?
+
+  // 🔥 NEW EMPLOYEE ACKNOWLEDGEMENT (initiation)
+  isEmployeeAcknowledged Boolean @default(false)
+  employeeAcknowledgedAt DateTime?
+  employeeComment        String?
+
+  // 🔥 NEW EMPLOYEE ACKNOWLEDGEMENT (outcome/closure)
+  isOutcomeAcknowledged Boolean @default(false)
+  outcomeAcknowledgedAt DateTime?
+  outcomeComment        String?
+
+  // Division Head approval
+  isDivisionApproved Boolean @default(false)
+  divisionApprovedAt DateTime?
+  divisionComment    String?
+
+  performanceGaps   String?
+  objectives        String?
+  goals             String?
+  successCriteria   String?
+  supportingResources String?
+
+  progressUpdates   Json? // Array of { date: DateTime, note: string }
+  midPointReviewNotes String?
+  midPointReviewDate  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  employee   Employee @relation(fields: [employeeId], references: [id])
+  supervisor Employee @relation("SupervisorPIP", fields: [supervisorId], references: [id])
+  review     PerformanceReview? @relation(fields: [reviewId], references: [id])
+  behavioralIssue BehavioralIssue? @relation(fields: [behavioralIssueId], references: [id])
+}
+
+model EmployeeContractRenewal {
+  id              String   @id @default(uuid())
+  employeeId      String
+  reviewId        String
+  supervisorId    String
+  
+  status          ContractRenewalStatus @default(PENDING)
+  
+  recommendedAction ContractAction
+  justification   String?
+  
+  isExpatVisaRenewalRequired Boolean @default(false)
+  visaRenewalStatus   String?
+  
+  // Workflow flags
+  isEmployeeAcknowledged Boolean @default(false)
+  employeeAcknowledgedAt DateTime?
+  
+  isDivisionApproved     Boolean @default(false)
+  divisionApprovedAt     DateTime?
+  
+  isEmployeeFinalSigned  Boolean @default(false)
+  employeeFinalSignedAt  DateTime?
+  
+  isFinalDivisionApproved Boolean @default(false)
+  finalDivisionApprovedAt DateTime?
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  employee        Employee          @relation(fields: [employeeId], references: [id])
+  review          PerformanceReview @relation(fields: [reviewId], references: [id])
+
+  @@unique([reviewId])
+}
+
+enum ContractRenewalStatus {
+  PENDING
+  IN_PROGRESS
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+enum ContractAction {
+  RENEW
+  RENEW_WITH_CHANGES
+  EXTEND
+  TERMINATE
+  DISCONTINUE
+}
+
+
+enum PIPStatus {
+  ACTIVE
+  SUCCESS
+  FAILED
+  EXTENDED
+  CLOSED
+}
+
+model ContractAllowanceLetter {
+  id                String   @id @default(uuid())
+  reviewId          String   @unique
+  employeeId        String
+  
+  allowanceType     String
+  allowanceAmount   Float
+  effectiveDate     DateTime
+
+  documentFileKey   String?
+  signedDocumentFileKey String?
+
+  isApprovedByGm    Boolean @default(false)
+  approvedByGmAt    DateTime?
+  approvedByGmId    String?
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  review            PerformanceReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  employee          Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}
+
+model EmployeeDiscontinuation {
+  id              String   @id @default(uuid())
+  reviewId        String?  @unique
+  resignationId   String?  @unique
+  employeeId      String
+  
+  lastWorkingDay  DateTime
+  reason          String?
+  
+  // Exit Checklist (Scenario 1 & 2)
+  isAssetsReturned     Boolean @default(false)
+  isFinalSalarySettled Boolean @default(false)
+  isDivFormalitiesDone Boolean @default(false)
+  isExitInterviewDone  Boolean @default(false)
+  isEpfEtfClaimed      Boolean @default(false)
+  isEpfClaimSubmitted  Boolean @default(false) // EPF Claim Application - confirmed by HRBP
+
+  // For Expat Employees
+  isExpat              Boolean @default(false)
+  isReturnTicketSubmitted   Boolean @default(false) // Optional - Return Air Ticket (HR Ops reviews based on info availability)
+  returnTravelDate          DateTime?              // Mandatory - Return Travel Date (updated by Division ER)
+  isPassportHandedOver      Boolean @default(false) // Completed by Visa Team
+  isPassportCollected       Boolean @default(false) // Completed by Visa Team
+  passportCollectedDate     DateTime?              // Completed by Visa Team (if applicable)
+  isVisaCancellationReqGenerated Boolean @default(false) // Generated by Visa Team (GM approves)
+  isGmApprovedVisaCancellation   Boolean @default(false) // Approval authority: GM
+  
+  // Final Sign-off
+  isServiceLetterGenerated Boolean @default(false)
+  serviceLetterFileKey    String?
+  serviceLetterPdfFileKey String?
+  signedServiceLetterFileKey    String?
+  isGmSignedServiceLetter Boolean @default(false)
+  gmSignedAt              DateTime?
+  
+  // Final Actions
+  isEmailSent             Boolean @default(false)
+  isSystemAccessRevoked   Boolean @default(false)
+  
+  status                  DiscontinuationStatus @default(PENDING_CHECKLIST)
+
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  review                  PerformanceReview? @relation(fields: [reviewId], references: [id])
+  resignation             EmployeeResignation? @relation(fields: [resignationId], references: [id])
+  employee                Employee          @relation(fields: [employeeId], references: [id])
+  visaCancellationBatchEmployee VisaCancellationBatchEmployee?
+
+  @@index([employeeId])
+  @@index([resignationId])
+}
+
+enum DiscontinuationStatus {
+  PENDING_CHECKLIST
+  PENDING_GM_SIGN_OFF
+  READY_FOR_FINALIZE
+  COMPLETED
+}

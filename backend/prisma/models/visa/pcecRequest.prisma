@@ -1,0 +1,58 @@
+enum PcecBatchType {
+  CANDIDATE
+  EMPLOYEE
+  DEPENDANT
+}
+
+enum PcecRequestPurpose {
+  ONBOARDING
+  RENEWAL
+  RESTAMPING
+}
+
+model PcecRequestBatch {
+  id        String             @id @default(uuid()) @db.Uuid
+  batchType PcecBatchType      @default(CANDIDATE)
+  purpose   PcecRequestPurpose @default(ONBOARDING)
+
+  divisionId String?    @db.Uuid
+  division   Divisions? @relation(fields: [divisionId], references: [id])
+
+  subDivisionId String?       @db.Uuid
+  subDivision   SubDivisions? @relation("SubDivisionPcecBatches", fields: [subDivisionId], references: [id])
+
+  leBatchId String?  @db.Uuid
+  leBatch   LeBatch? @relation(fields: [leBatchId], references: [id])
+
+  requestNo String @unique
+
+  status     String  @default("OPEN")
+  isApproved Boolean @default(false)
+
+  documentKeys String[] @default([])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items PcecRequestItem[]
+}
+
+model PcecRequestItem {
+  id String @id @default(uuid()) @db.Uuid
+
+  pcecBatchId String           @db.Uuid
+  pcecBatch   PcecRequestBatch @relation(fields: [pcecBatchId], references: [id])
+
+  leBatchItemId String?      @db.Uuid
+  leBatchItem   LeBatchItem? @relation(fields: [leBatchItemId], references: [id])
+
+  candidateId String?
+  candidate   Candidate? @relation(fields: [candidateId], references: [id])
+
+  employeeId String?
+  employee   Employee? @relation(fields: [employeeId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@unique([leBatchItemId])
+}

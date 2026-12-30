@@ -1,0 +1,141 @@
+model BehavioralIssue {
+  id                String               @id @default(uuid())
+  employeeId        String
+  initiatorId       String
+  initiatorRole     BehavioralInitiatorRole
+  issueType         BehavioralIssueType
+  description       String               @db.Text
+  incidentDate      DateTime
+  evidenceKeys      String[]             // S3 Keys for supporting docs
+  sopReference      String?
+  explanationDays   String?
+  
+  status            BehavioralIssueStatus @default(PENDING_INITIAL_APPROVAL)
+  
+  // Approvals & Comments
+  divisionHeadId    String?
+  divisionHeadApprovedAt DateTime?
+  divisionHeadComment String?
+  
+  supervisorId      String?
+  isSupervisorApproved Boolean             @default(false)
+  supervisorActionAt DateTime?
+  supervisorComment  String?
+  
+  hrbpId            String?
+  hrbpReviewedAt    DateTime?
+  hrbpComment       String?
+  hrbpFeedbackNotes String?               @db.Text // Note option for HRBP
+
+  // Investigation
+  isInvestigated    Boolean              @default(false)
+  investigatedAt    DateTime?
+  investigationNotes String?             @db.Text
+  investigatedBy     String?
+
+  // Employee Acknowledgement
+  isEmployeeAcknowledged Boolean         @default(false)
+  employeeAcknowledgedAt DateTime?
+  employeeComment        String?
+
+  // Outcomes
+  outcomeType       BehavioralOutcomeType?
+  outcomeIssuedAt   DateTime?
+  documentFileKey   String?              // S3 key for generated Warning Letter/Termination Letter
+  signedDocumentFileKey String?
+  
+  // Letter Approval (Warning Letter / Termination Letter → GM Approval)
+  letterStatus      BehavioralLetterStatus?
+  letterSentToGmAt  DateTime?
+  gmId              String?              // GM who approved/rejected the letter
+  gmApprovedAt      DateTime?
+  gmRejectedAt      DateTime?
+  gmComment         String?
+  
+  suspensionStartDate DateTime?
+  suspensionEndDate   DateTime?
+  suspensionDuration           String?
+  suspensionPayStatus          String?
+  preliminaryInvestigationDate DateTime?
+  investigationSubject         String?
+  statementDate                DateTime?
+  incidentDates                String?
+  misconductDescription        String?
+  suspensionEffectiveStatus    String?
+  suspensionEffectiveDate      DateTime?
+  handoverRecipient            String?
+  lastWorkingDate     DateTime?
+  cessationReason     String?
+
+  linkedPipId       String?              // Link to EmployeePIP (auto-created for Moderate outcome)
+  linkedReviewId    String?              // Link to PerformanceReview
+  linkedDiscontinuationId String?        // Link to EmployeeDiscontinuation (auto-created for Severe)
+
+  // Cancel / Withdraw
+  cancelWithdrawType            CancelWithdrawType?
+  cancelWithdrawStatus           CancelWithdrawStatus @default(NONE)
+  cancelWithdrawReason           String?
+  cancelWithdrawRequestedById    String?   @db.Uuid
+  cancelWithdrawRequestedBy      User?     @relation("BehavioralIssueCancelWithdrawRequestedBy", fields: [cancelWithdrawRequestedById], references: [id])
+  cancelWithdrawRequestedAt      DateTime?
+  cancelWithdrawDecisionById     String?   @db.Uuid
+  cancelWithdrawDecisionBy       User?     @relation("BehavioralIssueCancelWithdrawDecisionBy", fields: [cancelWithdrawDecisionById], references: [id])
+  cancelWithdrawDecisionAt       DateTime?
+  cancelWithdrawDecisionComment  String?
+
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  employee          Employee             @relation("EmployeeBehavioralIssue", fields: [employeeId], references: [id])
+  initiator         Employee             @relation("InitiatorBehavioralIssue", fields: [initiatorId], references: [id])
+  pips              EmployeePIP[]
+
+  @@index([employeeId])
+  @@index([initiatorId])
+  @@index([status])
+  @@index([letterStatus])
+}
+
+enum BehavioralInitiatorRole {
+  SUPERVISOR
+  DIVISION_ER
+  DIVISION_HEAD
+}
+
+enum BehavioralIssueStatus {
+  PENDING_INITIAL_APPROVAL    // Sent to DH for approval
+  PENDING_SUPERVISOR_APPROVAL // Sent to Supervisor for approval (ER raised)
+  PENDING_SUPERVISOR_COMMENT  // Sent to Supervisor for comments (DH raised)
+  PENDING_EMPLOYEE_ACK        // Employee acknowledgement pending
+  PENDING_HRBP_REVIEW         // HRBP recording feedback/notes
+  UNDER_INVESTIGATION         // HR Ops conducting investigation
+  OUTCOME_PENDING             // Investigation done, HR Ops selects outcome
+  PENDING_LETTER_APPROVAL     // Warning/Termination letter sent to GM for sign-off
+  COMPLETED                   // Case closed
+  REJECTED                    // Rejected by DH or HRBP
+  CANCELLED                   // Cancelled or withdrawn
+}
+
+enum BehavioralLetterStatus {
+  PENDING_GM_APPROVAL         // Letter awaiting GM sign-off
+  GM_APPROVED                 // GM approved — ready to issue to employee
+  GM_REJECTED                 // GM rejected — needs revision
+  ISSUED                      // Letter formally issued to employee
+}
+
+enum BehavioralIssueType {
+  PERFORMANCE
+  DISCIPLINARY
+  SOP_VIOLATION
+  WORK_QUALITY
+  PUNCTUALITY
+}
+
+enum BehavioralOutcomeType {
+  FIRST_WARNING               // Minor — Warning Letter
+  PIP                         // Moderate — Auto-triggers PIP workflow
+  SUSPENSION                  // Escalated SOP violation
+  TERMINATION                 // Severe — Termination Letter
+  DETAILED_TERMINATION        // Detailed Termination Letter
+  CESSATION_OF_EMPLOYMENT     // Final outcome for termination
+}

@@ -1,0 +1,30 @@
+// Archive of candidates who declined their offer letter.
+// The full Candidate record (and everything linked to it — visa/immigration,
+// documents, onboarding workflow history, login account, etc.) is snapshotted
+// into `candidateSnapshot` in a structure that mirrors the live schema, and the
+// Candidate row (and all its dependents) is then deleted entirely.
+model DeclinedCandidateArchive {
+  id String @id @default(uuid())
+
+  // Kept as a plain string (no FK) — the original Candidate row is deleted as
+  // part of the same operation that creates this archive row.
+  candidateId String
+
+  // Denormalized for fast lookup without parsing the JSON blob.
+  candidateEmail         String
+  candidateNicOrPassport String
+  candidateFullName      String
+
+  // Full structured snapshot — see DeclinedCandidateArchive service for shape/versioning.
+  candidateSnapshot Json
+
+  declinedReason String
+  declinedBy     String // userId of who triggered the decline (the candidate, or an admin acting for them)
+
+  createdAt DateTime @default(now())
+
+  @@index([candidateId])
+  @@index([candidateEmail])
+  @@index([candidateNicOrPassport])
+  @@index([createdAt])
+}

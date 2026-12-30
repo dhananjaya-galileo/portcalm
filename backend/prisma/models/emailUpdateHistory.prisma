@@ -1,0 +1,16 @@
+model EmailUpdateHistory {
+  id             String   @id @default(uuid())
+  entityType     String   // "candidate" | "employee"
+  entityId       String
+  entityName     String
+  oldEmail       String
+  newEmail       String
+  updatedBy      String?  // userId of the admin who made the change
+  updatedByEmail String?
+  createdAt      DateTime @default(now())
+
+  @@index([entityId])
+  @@index([oldEmail])
+  @@index([newEmail])
+  @@index([createdAt])
+}

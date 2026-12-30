@@ -1,0 +1,438 @@
+enum PhTreatment {
+  PAID      // PH day counted as a normal worked day — no extra pay beyond base
+  UNPAID    // PH day treated as absent / no-pay
+  OT_RATE   // PH day paid at phMultiplier (existing default behaviour)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Payroll cycle approval workflow:
+//
+//  DRAFT
+//    │ Division HR (DIVISION_ER) submits attendance
+//    ↓                                           ┐ Division Head submits → skips to PAYROLL_PROCESSING
+//  ATTENDANCE_REVIEW  ← Division Head approves / rejects attendance & allowances
+//    │ approved
+//    ↓
+//  PAYROLL_PROCESSING ← Assigned ANALYST validates checklist, runs payroll calculation
+//    │ ready
+//    ↓
+//  DIVISION_HEAD_REVIEW ← Division Head approves generated payroll sheet
+//    │ approved
+//    ↓
+//  PAYROLL_HEAD_REVIEW
+//    │ approved
+//    ↓
+//  SENIOR_MANAGER_REVIEW
+//    │ approved
+//    ↓
+//  FINANCE_CONTROLLER_REVIEW
+//    │ approved
+//    ↓
+//  CEO_REVIEW  ← final approval; on approval bank file is auto-generated
+//    │ approved
+//    ↓
+//  APPROVED
+//    ↓
+//  PAID
+//
+//  ATTENDANCE_REVIEW rejection → DRAFT
+//  PAYROLL_PROCESSING rejection → DRAFT
+//  FINANCE_CONTROLLER_REVIEW rejection → PAYROLL_PROCESSING (payroll analyst re-reviews; if they reject → DRAFT)
+//  All other rejections → PAYROLL_PROCESSING
+// ─────────────────────────────────────────────────────────────────────────────
+enum PayrollStatus {
+  DRAFT                     // Division HR updates attendance & allowances
+  ATTENDANCE_REVIEW         // Pending Division Head approval of attendance & allowances
+  PAYROLL_PROCESSING        // Assigned Analyst validates HRIS changes, loans, allowances, increments
+  DIVISION_HEAD_REVIEW      // Division Head approves the generated payroll sheet
+  PAYROLL_HEAD_REVIEW       // Payroll Head sign-off
+  SENIOR_MANAGER_REVIEW     // Senior Manager HR sign-off
+  FINANCE_CONTROLLER_REVIEW // Finance Controller sign-off
+  CEO_REVIEW                // CEO final approval
+  APPROVED                  // All levels approved — bank file generation unlocked
+  PAID                      // Bank file generated and payment processed
+}
+
+enum RuleStatus {
+  ACTIVE     // currently in effect — set by SUPER_ADMIN
+  SUPERSEDED // replaced by a newer active rule
+}
+
+enum DeductionMode {
+  NO_DEDUCTION
+  PER_MINUTE
+  FIXED
+}
+
+// Items the assigned Analyst must check before advancing out of PAYROLL_PROCESSING
+enum ChecklistItem {
+  RECRUITMENT_CHANGES      // New joiners verified and added to payroll
+  RESIGNATION_TERMINATION  // Exits removed / last-month prorations applied
+  MASTER_DATA_UPDATES      // Name, bank account, designation changes reviewed
+  SALARY_INCREMENTS        // Promotions / increment letters applied to basic salary
+  ALLOWANCE_CHANGES        // Any allowance additions, edits, or removals verified
+  LOAN_DEDUCTIONS          // Active loan repayment deductions confirmed
+}
+
+enum ChecklistStatus {
+  PENDING
+  VERIFIED
+  FLAGGED  // Issue acknowledged — reviewer note is mandatory
+}
+
+enum ExceptionType {
+  DISCREPANCY     // salary amount looks wrong
+  MISSING_PAYROLL // employee has no payroll record in cycle
+}
+
+enum ExceptionStatus {
+  OPEN
+  RESOLVED
+}
+
+model PayrollCycle {
+  id              String @id @default(uuid())
+  month           Int
+  year            Int
+  subdivisionCode String // LOB code (601, 602…) — one cycle per subdivision per month
+
+  // Pay period date range (day-of-month, e.g. startDay=26, endDay=25 → 26 Jan–25 Feb)
+  cycleStartDay Int?      // day of month the pay period starts (1–31)
+  cycleEndDay   Int?      // day of month the pay period ends (1–31)
+  startDate     DateTime? // actual computed pay period start date (e.g. 25 March 2026)
+  endDate       DateTime? // actual computed pay period end date   (e.g. 24 April 2026)
+
+  status PayrollStatus @default(DRAFT)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subdivision SubDivisions             @relation(fields: [subdivisionCode], references: [lobCode])
+  payrolls    Payroll[]
+  attendances PayrollAttendance[]
+  approvals   PayrollApproval[]
+  bankFiles     BankFile[]
+  checklist     PayrollReviewChecklist[]
+  exceptions    PayrollException[]
+  confirmations PayrollConfirmation[]
+
+  @@unique([month, year, subdivisionCode])
+  @@index([subdivisionCode])
+}
+
+model PayrollApproval {
+  id      String       @id @default(uuid())
+  cycleId String
+  cycle   PayrollCycle @relation(fields: [cycleId], references: [id])
+
+  stage   PayrollStatus  // which stage this action was taken at
+  action  ApprovalAction
+  actorId String         // userId of who acted
+  comment String?        // mandatory on REJECTED
+
+  createdAt DateTime @default(now())
+
+  @@index([cycleId])
+}
+
+// Payroll Head assigns one reviewer per subdivision.
+// Only this reviewer can advance the cycle out of PAYROLL_PROCESSING.
+model PayrollReviewerAssignment {
+  id              String @id @default(uuid())
+  subdivisionCode String @unique
+
+  reviewerId String // userId of the assigned ANALYST
+  assignedBy String // userId of the PAYROLL_HEAD who made the assignment
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Every checklist item must reach VERIFIED or FLAGGED before the cycle
+// can advance out of PAYROLL_PROCESSING.
+model PayrollReviewChecklist {
+  id         String       @id @default(uuid())
+  cycleId    String
+  cycle      PayrollCycle @relation(fields: [cycleId], references: [id])
+  reviewerId String       // userId of the reviewer who actioned this item
+
+  item   ChecklistItem
+  status ChecklistStatus @default(PENDING)
+  note   String?         // mandatory when status = FLAGGED
+
+  resolvedAt DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([cycleId, item]) // one entry per item per cycle
+  @@index([cycleId])
+}
+
+model PayrollAttendance {
+  id         String @id @default(uuid())
+  employeeId String
+  cycleId    String
+
+  employee Employee     @relation(fields: [employeeId], references: [id])
+  cycle    PayrollCycle @relation(fields: [cycleId], references: [id])
+
+  noPayDays     Int
+  otHours       Float
+  doubleOtHours Float
+  phDays        Int
+  edpDays       Int
+
+  daysPresent  Int?
+  daysAbsent   Int?
+  leavePaid    Int?
+  leaveUnpaid  Int?
+  lateMinutes          Int?
+  earlyMinutes         Int?
+  lateDeductionAmount  Float @default(0)
+
+  // Sri Lanka-specific worked-day categories
+  mercantileDays Int? // days worked on Mercantile/Statutory holidays
+  poyaDays       Int? // days worked on Poya (full-moon Buddhist) holidays
+  offDaysWorked  Int? // days worked on roster off days (weekends etc.)
+
+  // Balance annual leave days — uploaded by Payroll Analyst; used to compute annual leave encashment
+  balanceAnnualLeaveDays Int @default(0)
+
+  // Earned annual leave days for this cycle — used to compute Earn Leave Payment (Basic/30 × days)
+  earnedLeaveDays Float @default(0)
+
+  // Loan deduction for this pay period — entered/confirmed by Analyst during PAYROLL_PROCESSING
+  loanDeduction Float @default(0)
+
+  // Per-cycle variable pay — entered during attendance entry, varies month to month
+  incentiveAmount              Float @default(0) // variable incentive / performance bonus for this cycle
+  variableAllowanceAmount      Float @default(0) // variable allowance (transport, meal, etc.) for this cycle
+  conveyanceAllowanceAmount    Float @default(0) // conveyance allowance paid directly from client to employee this cycle
+
+  // Arrears entered by analyst — added to gross salary in the current cycle
+  salaryAdjustmentArrears Float @default(0)
+  noPayArrears             Float @default(0)
+
+  // Optional analyst override — if set, bypasses the auto-computed stamp duty in calcPayroll
+  stampDutyOverride Float?
+
+  // Actual clock-in / clock-out timestamps (spec §5.4.1)
+  timeIn  DateTime?
+  timeOut DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([employeeId, cycleId])
+}
+
+model Payroll {
+  id         String  @id @default(uuid())
+  employeeId String
+  cycleId    String
+  ruleId     String?
+
+  employee Employee             @relation(fields: [employeeId], references: [id])
+  cycle    PayrollCycle         @relation(fields: [cycleId], references: [id])
+  rule     DivisionPayrollRule? @relation(fields: [ruleId], references: [id])
+
+  basicSalary   String
+  proRateFactor Float  @default(1) // fraction of cycle employee worked (1 = full cycle)
+
+  grossSalary String
+  netSalary   String
+
+  epfEmployee String
+  epfEmployer String
+  etfEmployer String
+
+  stampDuty String
+
+  totalDeduction String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deductions   PayrollDeduction[]
+  earnings     PayrollEarning[]
+  adjustments  PayrollAdjustment[]
+  confirmation PayrollConfirmation?
+
+  @@index([employeeId])
+  @@index([cycleId])
+  @@unique([employeeId, cycleId])
+}
+
+model PayrollDeduction {
+  id        String @id @default(uuid())
+  payrollId String
+
+  payroll Payroll @relation(fields: [payrollId], references: [id])
+
+  type   String
+  amount String
+
+  createdAt DateTime @default(now())
+}
+
+model PayrollEarning {
+  id        String @id @default(uuid())
+  payrollId String
+
+  payroll Payroll @relation(fields: [payrollId], references: [id])
+
+  type   String
+  amount String
+
+  createdAt DateTime @default(now())
+}
+
+model PayrollAdjustment {
+  id        String  @id @default(uuid())
+  payrollId String
+  payroll   Payroll @relation(fields: [payrollId], references: [id])
+
+  field      String // e.g. "grossSalary"
+  oldValue   String
+  newValue   String
+  reason     String // mandatory justification
+  adjustedBy String // userId
+
+  createdAt DateTime @default(now())
+
+  @@index([payrollId])
+}
+
+// Global payroll rules — identical across all divisions, managed by SUPER_ADMIN only.
+// Each new rule supersedes the previous active one.
+model DivisionPayrollRule {
+  id            String     @id @default(uuid())
+  version       Int
+  status        RuleStatus @default(ACTIVE)
+  effectiveDate DateTime
+
+  // OT multipliers
+  otMultiplier          Float @default(1.5)
+  doubleOtMultiplier    Float @default(2.0)
+  phMultiplier          Float @default(1.5)
+  edpMultiplier         Float @default(2.0)
+  mercantileMultiplier  Float @default(1.5)
+  poyaMultiplier        Float @default(1.5)
+  offDayMultiplier      Float @default(1.0)
+
+  // Working calendar
+  workingDaysPerMonth  Int @default(30)
+  workingHoursPerMonth Int @default(240)
+
+  // Late/early rules
+  gracePeriodMinutes  Int           @default(0)
+  lateDeductionMode   DeductionMode @default(NO_DEDUCTION)
+  lateDeductionValue  Float         @default(0)
+  earlyDeductionMode  DeductionMode @default(NO_DEDUCTION)
+  earlyDeductionValue Float         @default(0)
+
+  // Statutory rates
+  epfEmployeeRate Float @default(0.08)
+  epfEmployerRate Float @default(0.12)
+  etfEmployerRate Float @default(0.03)
+
+  // Rounding
+  roundingMode String @default("HALF_UP") // HALF_UP | FLOOR | CEIL
+
+  // Governance
+  createdBy String // SUPER_ADMIN userId
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  payrolls Payroll[]
+
+  @@index([status])
+}
+
+model Roster {
+  id              String       @id @default(uuid())
+  subdivisionCode String       @unique
+  subdivision     SubDivisions @relation("SubDivisionRoster", fields: [subdivisionCode], references: [lobCode])
+
+  shiftStartTime String // "08:00"
+  shiftEndTime   String // "17:00"
+
+  // ISO weekdays present: 1 = Mon … 7 = Sun  (e.g. [1,2,3,4,5] for Mon–Fri)
+  workingDays Int[]
+
+  phTreatment PhTreatment @default(OT_RATE)
+
+  // Division branding for payslips (spec §5.9.1)
+  brandName String? // e.g. "Port City BPO – KR Division"
+  logoUrl   String? // S3 key or public URL for division logo
+
+  createdBy String
+  updatedBy String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model BankFile {
+  id      String       @id @default(uuid())
+  cycleId String
+  cycle   PayrollCycle @relation(fields: [cycleId], references: [id])
+
+  fileName    String
+  fileVersion Int
+  bankName    String?
+  generatedBy String  // userId
+  filePath    String? // S3 key
+
+  createdAt DateTime @default(now())
+
+  @@index([cycleId])
+}
+
+// Employee confirms receipt of salary and payslip after cycle is PAID (spec §ESS)
+model PayrollConfirmation {
+  id         String @id @default(uuid())
+  cycleId    String
+  payrollId  String @unique // one confirmation per payroll record
+  employeeId String
+
+  cycle    PayrollCycle @relation(fields: [cycleId], references: [id])
+  payroll  Payroll      @relation(fields: [payrollId], references: [id])
+  employee Employee     @relation(fields: [employeeId], references: [id])
+
+  confirmedAt DateTime? // null until the employee actively confirms; set to now() on confirmation
+
+  // Reminder tracking — prevents duplicate emails from the reminder job
+  reminderSentAt DateTime? // last time a reminder was sent to this employee
+  reminderCount  Int       @default(0)
+  escalatedAt    DateTime? // when unacknowledged case was escalated to Payroll Head / HRBP
+
+  @@index([cycleId])
+  @@index([employeeId])
+}
+
+// Flags salary discrepancies or missing payroll — routed to HRBP / Payroll Head for resolution
+model PayrollException {
+  id         String @id @default(uuid())
+  cycleId    String
+  employeeId String
+
+  cycle    PayrollCycle @relation(fields: [cycleId], references: [id])
+  employee Employee     @relation(fields: [employeeId], references: [id])
+
+  type        ExceptionType
+  description String
+  status      ExceptionStatus @default(OPEN)
+
+  raisedBy   String    // userId
+  resolvedBy String?   // userId — HRBP or PAYROLL_HEAD
+  resolvedAt DateTime?
+  resolution String?   // explanation of how it was fixed
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([cycleId])
+  @@index([cycleId, status])
+}

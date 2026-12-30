@@ -1,0 +1,115 @@
+model UnauthorizedAbsenceCase {
+  id               String   @id @default(uuid())
+  employeeId       String
+  initiatorId      String // Division ER who opened the case
+  absenceStartDate DateTime // first unauthorized-absence date (offline attendance)
+  caseOpenedAt     DateTime @default(now())
+
+  status UnauthorizedAbsenceStatus @default(CONTACT_PENDING)
+
+  // Date (not datetime) the last daily 8pm reminder was sent for the *current*
+  // pending-approval status — used so the reminder fires once per calendar day,
+  // every day, until the approval is acted on. Reset to null whenever the case
+  // moves to a new status, so a fresh stage starts its own daily reminder cycle.
+  pendingActionReminderSentOn DateTime?
+
+  // Rejection hand-off (from DH or GM, at any stage) → Division ER must close the case
+  rejectedFromStatus String? // the *_PENDING_DH_APPROVAL / *_PENDING_GM_APPROVAL status it was rejected from
+  rejectedAt         DateTime?
+  erClosureRemark    String?   @db.Text
+  erClosedAt         DateTime?
+  erClosedBy         String?
+
+  // Step 1 — Contact Attempt
+  contactStatus      AbsenceContactStatus?
+  contactRemarks     String?               @db.Text
+  contactAttemptedAt DateTime?
+  contactAttemptedBy String?
+  contactReminderSentAt DateTime? // set once a 24h-overdue reminder has been sent, to avoid re-notifying every cron run
+
+  // Case closure (any stage) — employee returns to work
+  returnToWorkDate DateTime?
+  closedBy         String?
+  closedAt         DateTime?
+
+  // Stage 2 — First Notice
+  firstNoticeTriggeredAt    DateTime?
+  firstNoticeDivisionHeadId String?
+  firstNoticeDHApprovedAt   DateTime?
+  firstNoticeDHComment      String?
+  firstNoticeDocumentKey    String?
+  firstNoticeLetterStatus   AbsenceLetterStatus?
+  firstNoticeGmId           String?
+  firstNoticeGmActedAt      DateTime?
+  firstNoticeGmComment      String?
+  firstNoticeIssuedAt       DateTime?
+  firstNoticeReportByDate   DateTime? // "report to work on or before" deadline shown on the letter
+
+  // Stage 3 — Final Warning Notice
+  finalNoticeTriggeredAt    DateTime?
+  finalNoticeDivisionHeadId String?
+  finalNoticeDHApprovedAt   DateTime?
+  finalNoticeDHComment      String?
+  finalNoticeDocumentKey    String?
+  finalNoticeLetterStatus   AbsenceLetterStatus?
+  finalNoticeGmId           String?
+  finalNoticeGmActedAt      DateTime?
+  finalNoticeGmComment      String?
+  finalNoticeIssuedAt       DateTime?
+  finalNoticeReportByDate   DateTime? // "report to work on or before" deadline shown on the letter
+
+  registeredPostDispatchDate   DateTime?
+  registeredPostTrackingNumber String?
+  registeredPostRecordedBy     String?
+
+  // Termination hand-off
+  terminationTriggeredAt  DateTime?
+  terminationDocumentKey  String?
+  terminationLetterStatus AbsenceLetterStatus?
+  terminationGmId         String?
+  terminationGmActedAt    DateTime?
+  terminationReportByDate DateTime? // "report to work on or before" deadline shown on the letter
+  lastWorkingDate         DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  employee  Employee @relation("EmployeeUnauthorizedAbsence", fields: [employeeId], references: [id])
+  initiator Employee @relation("InitiatorUnauthorizedAbsence", fields: [initiatorId], references: [id])
+
+  @@index([employeeId])
+  @@index([status])
+}
+
+enum UnauthorizedAbsenceStatus {
+  CONTACT_PENDING
+  CONTACT_ATTEMPTED
+  FIRST_NOTICE_PENDING_DH_APPROVAL
+  FIRST_NOTICE_PENDING_HR_PROCESSING
+  FIRST_NOTICE_PENDING_GM_APPROVAL
+  FIRST_NOTICE_ISSUED
+  FINAL_NOTICE_PENDING_DH_APPROVAL
+  FINAL_NOTICE_PENDING_HR_PROCESSING
+  FINAL_NOTICE_PENDING_GM_APPROVAL
+  FINAL_NOTICE_ISSUED
+  REGISTERED_POST_SENT
+  TERMINATION_PENDING_HR_PROCESSING
+  TERMINATION_PENDING_GM_APPROVAL
+  CLOSED_RETURNED_TO_WORK
+  CLOSED_TERMINATED
+  REJECTED_PENDING_ER_CLOSURE
+  CLOSED_REJECTED
+}
+
+enum AbsenceContactStatus {
+  REACHED
+  NOT_REACHED
+  NO_RESPONSE
+}
+
+enum AbsenceLetterStatus {
+  PENDING_GM_APPROVAL
+  GM_APPROVED
+  GM_REJECTED
+  ISSUED
+}

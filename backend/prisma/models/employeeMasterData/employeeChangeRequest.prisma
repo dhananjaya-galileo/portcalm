@@ -1,0 +1,55 @@
+enum EmployeeChangeRequestType {
+  BILLING_DATA
+  BILLING_VISA_DATA
+  CANDIDATE_LE_HISTORY
+  REJOIN_ADD
+  REJOIN_UPDATE
+  INTERNAL_TRANSFER_ADD
+  INTERNAL_TRANSFER_UPDATE
+  HEALTH_CHECK_HISTORY_ADD
+  HEALTH_CHECK_HISTORY_UPDATE
+}
+
+enum EmployeeChangeRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// An analyst's edit, held until its approver (Payroll Head or Visa Team Head) approves it.
+model EmployeeChangeRequest {
+  id String @id @default(uuid())
+
+  // Exactly one of employee / candidate is set, depending on changeType.
+  employeeId String?
+  employee   Employee? @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  candidateId String?
+  candidate   Candidate? @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  changeType     EmployeeChangeRequestType
+  approverRole   String @default("PAYROLL_HEAD")
+  // The rejoin / transfer / health check record being updated, for *_UPDATE types.
+  targetRecordId String?
+  payload        Json
+  previousValues Json?
+
+  status EmployeeChangeRequestStatus @default(PENDING)
+
+  requestedById String @db.Uuid
+  requestedBy   User   @relation("EmployeeChangeRequestRequestedBy", fields: [requestedById], references: [id])
+
+  reviewedById  String?   @db.Uuid
+  reviewedBy    User?     @relation("EmployeeChangeRequestReviewedBy", fields: [reviewedById], references: [id])
+  reviewedAt    DateTime?
+  reviewComment String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([employeeId, status])
+  @@index([candidateId, status])
+  @@index([approverRole, status])
+  @@index([requestedById, status])
+}

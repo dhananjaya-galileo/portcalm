@@ -1,0 +1,33 @@
+enum MailSuppressionReason {
+  HARD_BOUNCE
+  SOFT_BOUNCE
+  COMPLAINT
+  BLOCKED
+  INVALID
+  SUPPRESSED
+}
+
+enum MailSuppressionSource {
+  BREVO
+  MANUAL
+  BACKFILL
+}
+
+model MailSuppression {
+  id           String                @id @default(uuid())
+  email        String                @unique
+  reason       MailSuppressionReason
+  source       MailSuppressionSource
+  rawEventType String?
+  firstSeenAt  DateTime              @default(now())
+  lastSeenAt   DateTime              @default(now())
+  hitCount     Int                   @default(1)
+  rawPayload   Json?
+  active       Boolean               @default(true)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+
+  @@index([reason])
+  @@index([active])
+  @@index([source])
+}

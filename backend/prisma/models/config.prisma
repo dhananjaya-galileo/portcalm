@@ -1,0 +1,8 @@
+// Generic key/value store for system-wide settings that admins can edit directly,
+// e.g. the shared REQUEST_NUMBER sequence used when generating request letters.
+model SystemConfig {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+}

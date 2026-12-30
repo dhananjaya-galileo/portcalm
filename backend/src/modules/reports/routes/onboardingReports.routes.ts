@@ -1,0 +1,230 @@
+import { Router } from "express";
+import { AsyncErrorHandler } from "../../../middlewares/catchAsyncError.middleware";
+import { authenticate } from "../../../middlewares/auth.middleware";
+import { requireRole } from "../../../middlewares/role.middleware";
+import { Role } from "../../../config/roles";
+import { OnboardingHrbpReportsController } from "../controllers/onboardingHrbpReports.controller";
+import { OnboardingHrbpHeadReportsController } from "../controllers/onboardingHrbpHeadReports.controller";
+
+const router = Router();
+const hrbpReports = new OnboardingHrbpReportsController();
+const hrbpHeadReports = new OnboardingHrbpHeadReportsController();
+
+router.use(authenticate);
+
+router.use(
+  "/hrbp/reports",
+  requireRole([
+    Role.HRBP,
+    Role.HRBP_HEAD,
+    Role.SENIOR_MANAGER_HR,
+    Role.GM,
+    Role.CEO,
+    Role.COO,
+    Role.GENERAL_HR_MANAGER,
+    Role.SUPER_ADMIN,
+    Role.HR_DATA_ANALYST,
+  ]),
+);
+
+router.get(
+  "/hrbp/reports/total-employees",
+  AsyncErrorHandler.wrap(hrbpReports.getTotalEmployeesReport),
+);
+router.get(
+  "/hrbp/reports/division-employees",
+  AsyncErrorHandler.wrap(hrbpReports.getDivisionEmployeesReport),
+);
+router.get(
+  "/hrbp/reports/visa-stamped",
+  AsyncErrorHandler.wrap(hrbpReports.getTotalVisaStampedReport),
+);
+router.get(
+  "/hrbp/reports/division-visa-stamped",
+  AsyncErrorHandler.wrap(hrbpReports.getDivisionVisaStampedReport),
+);
+router.get(
+  "/hrbp/reports/landing-endorsement-issued",
+  AsyncErrorHandler.wrap(hrbpReports.getTotalLandingEndorsementIssuedReport),
+);
+router.get(
+  "/hrbp/reports/division-landing-endorsement-issued",
+  AsyncErrorHandler.wrap(hrbpReports.getDivisionLandingEndorsementIssuedReport),
+);
+router.get(
+  "/hrbp/reports/approved-employees",
+  AsyncErrorHandler.wrap(hrbpReports.getTotalApprovedEmployeesReport),
+);
+router.get(
+  "/hrbp/reports/division-approved-employees",
+  AsyncErrorHandler.wrap(hrbpReports.getDivisionApprovedEmployeesReport),
+);
+router.get(
+  "/hrbp/reports/monthly-visa-stamped",
+  AsyncErrorHandler.wrap(hrbpReports.getMonthWiseVisaStampedReport),
+);
+router.get(
+  "/hrbp/reports/landing-endorsement-expired",
+  AsyncErrorHandler.wrap(hrbpReports.getTotalLandingEndorsementExpiredReport),
+);
+router.get(
+  "/hrbp/reports/monthly-landing-endorsement-expired",
+  AsyncErrorHandler.wrap(hrbpReports.getMonthWiseLandingEndorsementExpiredReport),
+);
+router.get(
+  "/hrbp/reports/landing-endorsement-reissued",
+  AsyncErrorHandler.wrap(hrbpReports.getLandingEndorsementReissuedReport),
+);
+router.get(
+  "/hrbp/reports/division-landing-endorsement-reissued",
+  AsyncErrorHandler.wrap(hrbpReports.getDivisionLandingEndorsementReissuedReport),
+);
+router.get(
+  "/hrbp/reports/division-offer-letter-issued",
+  AsyncErrorHandler.wrap(hrbpReports.getDivisionOfferLetterIssuedReport),
+);
+router.get(
+  "/hrbp/reports/division-offer-letter-accepted",
+  AsyncErrorHandler.wrap(hrbpReports.getDivisionOfferLetterAcceptedReport),
+);
+router.get(
+  "/hrbp/reports/gender-wise",
+  AsyncErrorHandler.wrap(hrbpReports.getGenderWiseReport),
+);
+router.get(
+  "/hrbp/reports/nationality-wise",
+  AsyncErrorHandler.wrap(hrbpReports.getNationalityWiseReport),
+);
+router.get(
+  "/hrbp/reports/age-wise",
+  AsyncErrorHandler.wrap(hrbpReports.getAgeWiseReport),
+);
+router.get(
+  "/hrbp/reports/resignation-wise",
+  AsyncErrorHandler.wrap(hrbpReports.getResignationWiseReport),
+);
+router.get(
+  "/hrbp/reports/contract-issued",
+  AsyncErrorHandler.wrap(hrbpReports.getContractIssuedReport),
+);
+router.get(
+  "/hrbp/reports/contract-renewal-issued",
+  AsyncErrorHandler.wrap(hrbpReports.getContractRenewalIssuedReport),
+);
+router.get(
+  "/hrbp/reports/audit-turnaround",
+  AsyncErrorHandler.wrap(hrbpReports.getAuditLogTurnaroundReport),
+);
+router.get(
+  "/hrbp/reports/summary",
+  AsyncErrorHandler.wrap(hrbpReports.getReportsSummary),
+);
+
+router.use(
+  "/hrbp-head/reports",
+  requireRole([
+    Role.HRBP_HEAD,
+    Role.SENIOR_MANAGER_HR,
+    Role.GM,
+    Role.CEO,
+    Role.COO,
+    Role.GENERAL_HR_MANAGER,
+    Role.SUPER_ADMIN,
+  ]),
+);
+
+router.get(
+  "/hrbp-head/reports/total-employees",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getTotalEmployeesReport),
+);
+router.get(
+  "/hrbp-head/reports/division-employees",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getDivisionEmployeesReport),
+);
+router.get(
+  "/hrbp-head/reports/visa-stamped",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getTotalVisaStampedReport),
+);
+router.get(
+  "/hrbp-head/reports/division-visa-stamped",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getDivisionVisaStampedReport),
+);
+router.get(
+  "/hrbp-head/reports/landing-endorsement-issued",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getTotalLandingEndorsementIssuedReport),
+);
+router.get(
+  "/hrbp-head/reports/division-landing-endorsement-issued",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getDivisionLandingEndorsementIssuedReport),
+);
+router.get(
+  "/hrbp-head/reports/approved-employees",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getTotalApprovedEmployeesReport),
+);
+router.get(
+  "/hrbp-head/reports/division-approved-employees",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getDivisionApprovedEmployeesReport),
+);
+router.get(
+  "/hrbp-head/reports/monthly-visa-stamped",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getMonthWiseVisaStampedReport),
+);
+router.get(
+  "/hrbp-head/reports/landing-endorsement-expired",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getTotalLandingEndorsementExpiredReport),
+);
+router.get(
+  "/hrbp-head/reports/monthly-landing-endorsement-expired",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getMonthWiseLandingEndorsementExpiredReport),
+);
+router.get(
+  "/hrbp-head/reports/landing-endorsement-reissued",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getLandingEndorsementReissuedReport),
+);
+router.get(
+  "/hrbp-head/reports/division-landing-endorsement-reissued",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getDivisionLandingEndorsementReissuedReport),
+);
+router.get(
+  "/hrbp-head/reports/division-offer-letter-issued",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getDivisionOfferLetterIssuedReport),
+);
+router.get(
+  "/hrbp-head/reports/division-offer-letter-accepted",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getDivisionOfferLetterAcceptedReport),
+);
+router.get(
+  "/hrbp-head/reports/gender-wise",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getGenderWiseReport),
+);
+router.get(
+  "/hrbp-head/reports/nationality-wise",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getNationalityWiseReport),
+);
+router.get(
+  "/hrbp-head/reports/age-wise",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getAgeWiseReport),
+);
+router.get(
+  "/hrbp-head/reports/resignation-wise",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getResignationWiseReport),
+);
+router.get(
+  "/hrbp-head/reports/contract-issued",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getContractIssuedReport),
+);
+router.get(
+  "/hrbp-head/reports/contract-renewal-issued",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getContractRenewalIssuedReport),
+);
+router.get(
+  "/hrbp-head/reports/audit-turnaround",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getAuditLogTurnaroundReport),
+);
+router.get(
+  "/hrbp-head/reports/summary",
+  AsyncErrorHandler.wrap(hrbpHeadReports.getReportsSummary),
+);
+
+export default router;
+

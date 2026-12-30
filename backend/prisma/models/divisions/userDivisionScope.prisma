@@ -1,0 +1,15 @@
+model UserDivisionScope {
+  id         String @id @default(uuid()) @db.Uuid
+  userId     String @db.Uuid @unique
+  divisionId String @db.Uuid @unique
+  scopeLevel String @db.VarChar(50)
+
+  // Relations
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  division Divisions @relation(fields: [divisionId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  @@unique([userId, divisionId, scopeLevel])
+}

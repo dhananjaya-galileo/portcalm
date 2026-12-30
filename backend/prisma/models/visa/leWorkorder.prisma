@@ -1,0 +1,118 @@
+enum CandidateScope {
+  ALL_NON_POEA
+  POEA_ONLY
+}
+
+enum LeBatchType {
+  CANDIDATE
+  EMPLOYEE
+  DEPENDANT
+}
+
+enum LeBatchPurpose {
+  ONBOARDING
+  RESTAMPING
+  LE_REAPPLY
+}
+
+model LeWorkOrder {
+  id String @id @default(uuid()) @db.Uuid
+
+  divisionId    String
+  subDivisionId String?  @db.Uuid
+  date          DateTime
+
+  currencyCode String  @default("USD") @db.VarChar(10)
+  description  String?
+
+  status LEWorkOrderStatus
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  batches     LeBatch[]
+  subDivision SubDivisions? @relation("SubDivisionLeWorkOrders", fields: [subDivisionId], references: [id])
+
+  @@unique([divisionId, subDivisionId])
+}
+
+model LeBatch {
+  id String @id @default(uuid()) @db.Uuid
+
+  divisionId    String  @db.Uuid
+  subDivisionId String? @db.Uuid
+  leWorkOrderId String  @db.Uuid
+
+  batchType      LeBatchType     @default(CANDIDATE)
+  purpose        LeBatchPurpose  @default(ONBOARDING)
+  candidateScope CandidateScope? @default(ALL_NON_POEA)
+
+  batchNo   String   @unique
+  batchDate DateTime
+
+  totalAmount Float @default(0)
+
+  status BatchStatus @default(OPEN)
+
+  fxRateId      String?  @db.Uuid
+  fxRate        FxRate?  @relation(fields: [fxRateId], references: [id])
+  appliedFxRate Decimal? @db.Decimal(12, 4) // snapshot
+
+  pettyCashId String?    @unique
+  pettyCash   PettyCash? @relation(fields: [pettyCashId], references: [id])
+
+  createdBy String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  workOrder   LeWorkOrder   @relation(fields: [leWorkOrderId], references: [id])
+  division    Divisions     @relation(fields: [divisionId], references: [id])
+  subDivision SubDivisions? @relation("SubDivisionLeBatches", fields: [subDivisionId], references: [id])
+
+  visaGuaranteeLetterKey String?
+  isVisaGuaranteeSigned  Boolean @default(false)
+  jobOrderKey            String?
+  isJobOrderSigned       Boolean @default(false)
+
+  items LeBatchItem[]
+
+  pcecRequestBatches PcecRequestBatch[]
+}
+
+model LeBatchItem {
+  id String @id @default(uuid()) @db.Uuid
+
+  batchId     String  @db.Uuid
+  candidateId String?
+  employeeId  String?
+
+  amount Float
+  glCode String
+
+  pettyCashRemarkType PettyCashRemarkType?
+
+  createdAt DateTime @default(now())
+
+  batch            LeBatch           @relation(fields: [batchId], references: [id])
+  candidate        Candidate?        @relation(fields: [candidateId], references: [id])
+  employee         Employee?         @relation(fields: [employeeId], references: [id])
+  pcecRequestItems PcecRequestItem[]
+
+  @@unique([batchId, candidateId])
+  @@unique([batchId, employeeId])
+  @@index([batchId])
+  @@index([employeeId])
+  @@index([candidateId])
+  @@index([candidateId, pettyCashRemarkType])
+}
+
+enum LEWorkOrderStatus {
+  OPEN
+  CLOSED
+}
+
+enum BatchStatus {
+  OPEN
+  CLOSED
+}

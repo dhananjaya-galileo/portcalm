@@ -1,0 +1,24 @@
+model RolePermission {
+  id           String     @id @default(uuid()) @db.Uuid
+  roleId       String     @db.Uuid
+  permissionId String     @db.Uuid
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  role         Roles      @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  // @@map("role_permissions")
+
+  @@unique([roleId, permissionId])
+}
+
+// model RolePermission {
+//   id           String     @id @default(uuid()) @db.Uuid
+//   roleId       String     @db.Uuid
+//   permissionId String     @db.Uuid
+
+//   canRead      Boolean    @default(false)
+//   canWrite     Boolean    @default(false)
+
+//   role         Roles      @relation(fields: [roleId], references: [id], onDelete: Cascade)
+//   permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+//   @@unique([roleId, permissionId])
+// }

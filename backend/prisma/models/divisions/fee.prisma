@@ -1,0 +1,12 @@
+// schema.prisma
+model DivisionsFeeStructure {
+  id                String @id @default(uuid())
+  divisionId        String @db.Uuid
+  fixedFees         Json // stores registration, serviceFee, securityDeposit, and customFees
+  localEmployeeFees Json // stores onboardingFee and hrManagement
+  expatEmployeeFees Json // stores onboardingFee, hrManagement, visaProcessing
+
+  division  Divisions @relation("DivisionsFeeStructure", fields: [divisionId], references: [id])
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}

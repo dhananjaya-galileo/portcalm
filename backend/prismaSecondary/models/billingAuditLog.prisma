@@ -1,0 +1,42 @@
+model BillingAuditLog {
+  id        String   @id @default(uuid())
+
+  userId    String?
+  userEmail String?
+  role      String?
+
+  action    String   // ENGINE_RUN | ENGINE_GENERATE_BY_DATE | ENGINE_ENTITY_BILLED | TRANSACTION_CREATED | TRANSACTION_UPDATED | TRANSACTION_DELETED | GENERATE_REPORTS | BULK_CREATE
+  entity    String   // BillingPeriod | BillingTransaction | BillingReport
+  entityId  String?
+
+  billingPeriodId   String?
+  divisionCode      String?
+  subdivisionCode   String?
+  billingCategory   String?  // LEP | RVP | ONB | HRM — null when action spans multiple categories
+
+  entityEmail     String?  // candidate/employee email for entity-level events
+  candidateId     String?
+  employeeId      String?
+
+  amount          Decimal? @db.Decimal(10, 2)
+
+  before    Json?
+  after     Json?
+
+  ipAddress   String?
+  requestPath String?
+  method      String?
+
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([billingPeriodId])
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@index([candidateId])
+  @@index([employeeId])
+  @@index([divisionCode])
+  @@index([subdivisionCode])
+  @@index([billingCategory])
+}

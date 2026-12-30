@@ -1,0 +1,65 @@
+model SubDivisions {
+  id         String  @id @default(uuid()) @db.Uuid
+  divisionId String  @db.Uuid // Parent Company / Product
+  lobCode    String  @unique @db.VarChar(50) // 601, 602, 603...
+  lobName    String  @db.VarChar(50) // KR, KRCP, KRI...
+  isActive   Boolean @default(true)
+  location   String[]
+  shiftTime  String[]
+
+  employeeNoStart Int? 
+  employeeNoEnd   Int? 
+
+  // HRBP references (UUIDs only)
+  hrbpId     String? @db.Uuid
+  hrbpHeadId String? @db.Uuid
+
+  // Client Service references (UUIDs only, may repeat across sub-divisions)
+  clientServiceHeadId String? @db.Uuid
+  clientServiceTeamId String? @db.Uuid
+
+  divisionHeadId String? @db.Uuid @unique
+  divisionErId     String? @db.Uuid @unique
+
+  // Relations to User
+  hrbp User? @relation("SubdivisionErBP", fields: [hrbpId], references: [id])
+
+  hrbpHead User? @relation("SubdivisionErBPHead", fields: [hrbpHeadId], references: [id])
+
+  clientServiceHead User? @relation("SubdivisionClientServiceHead", fields: [clientServiceHeadId], references: [id])
+
+  // Legacy single team member — superseded by clientServiceTeamMembers.
+  clientServiceTeam User? @relation("SubdivisionClientServiceTeam", fields: [clientServiceTeamId], references: [id])
+
+  clientServiceTeamMembers SubDivisionClientServiceMember[] @relation("SubDivisionClientServiceMembers")
+
+  // Additional HRBPs; hrbpId above remains the primary HRBP.
+  hrbpMembers SubDivisionHrbpMember[] @relation("SubDivisionHrbpMembers")
+
+  divisionEr User? @relation("SubDivisiondivisionEr", fields: [divisionErId], references: [id])
+
+  divisionHead User? @relation("SubDivisiondivisionHead", fields: [divisionHeadId],references: [id])
+
+
+  division Divisions @relation("DivisionSubDivisions", fields: [divisionId], references: [id])
+
+  // Auto-payroll schedule: when both days are set, a cycle is created every month automatically
+  cycleStartDay Int? // day of month the pay period starts (e.g. 26)
+  cycleEndDay   Int? // day of month the pay period ends   (e.g. 25)
+
+  payrollCycles PayrollCycle[]
+  roster        Roster?       @relation("SubDivisionRoster")
+  leWorkOrders  LeWorkOrder[]      @relation("SubDivisionLeWorkOrders")
+  leBatches     LeBatch[]          @relation("SubDivisionLeBatches")
+  pcecBatches   PcecRequestBatch[] @relation("SubDivisionPcecBatches")
+  hcuWorkOrders HcuWorkOrder[]     @relation("SubDivisionHcuWorkOrders")
+  hcuBatches    HcuBatch[]         @relation("SubDivisionHcuBatches")
+  rvWorkOrders      RvWorkOrder[]      @relation("SubDivisionRvWorkOrders")
+  rvBatches         RvBatch[]          @relation("SubDivisionRvBatches")
+  rvRequestBatches  RvRequestBatch[]   @relation("SubDivisionRvRequestBatches")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([divisionId])
+}

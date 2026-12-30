@@ -1,0 +1,49 @@
+enum OnboardingDraftStatus {
+  ACTIVE
+  SUBMITTED
+  DISCARDED
+}
+
+model CandidateOnboardingDraft {
+  id                   String                @id @default(uuid())
+  userId               String                @unique @db.Uuid
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  formData             Json                  @default("{}")
+  currentStep          String                @default("personal")
+  completedSteps       Json                  @default("[]")
+  partiallyFilledSteps Json                  @default("[]")
+  uiState              Json?
+
+  status               OnboardingDraftStatus @default(ACTIVE)
+  lastSavedAt          DateTime              @default(now()) @db.Timestamptz(6)
+
+  createdAt            DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime              @updatedAt @db.Timestamptz(6)
+
+  documents            CandidateOnboardingDraftDocument[]
+
+  @@index([status, lastSavedAt])
+}
+
+model CandidateOnboardingDraftDocument {
+  id                    String                   @id @default(uuid())
+  draftId               String
+  draft                 CandidateOnboardingDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
+
+  fieldName             String
+  documentType          String
+  fileName              String
+  fileKey               String                   @unique
+  fileSize              Int?
+  mimeType              String?
+
+  relationWithCandidate String?
+  memberName            String?
+
+  uploadedAt            DateTime                 @default(now()) @db.Timestamptz(6)
+
+  @@index([draftId])
+  @@index([draftId, fieldName])
+  @@index([draftId, documentType])
+}

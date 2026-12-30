@@ -1,0 +1,606 @@
+// Prisma Schema for Employee Onboarding System
+
+// Enums
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum MaritalStatus {
+  SINGLE
+  MARRIED
+  DIVORCED
+}
+
+enum Religion {
+  BUDDHISM
+  HINDUISM
+  ISLAM
+  CHRISTIANITY
+  OTHER
+}
+
+enum EmploymentType {
+  PERMANENT
+  CONTRACT
+  TEMPORARY
+  INTERN
+}
+
+enum ResidencyType {
+  LOCAL
+  EXPAT
+}
+
+enum ProficiencyLevel {
+  EXCELLENT
+  GOOD
+  FAIR
+  POOR
+  NONE
+}
+
+enum SkillLevel {
+  VERY_GOOD
+  GOOD
+  FAIR
+}
+
+enum LandingEndorsementType {
+  FIRST_ISSUANCE
+  REAPPLY
+}
+
+enum HealthCheckStatus {
+  PENDING
+  COMPLETED
+  APPROVED
+  REJECTED
+}
+
+enum ResidenceVisaApplicationType {
+  FIRST_ISSUANCE
+  EXTENSION
+}
+
+enum EducationLevel {
+  PRIMARY
+  SECONDARY
+  ADVANCED_LEVEL
+  ADVANCE_LEVEL
+  HIGHER_EDUCATION
+  HIGHER
+  PROFESSIONAL
+}
+
+enum EntryType {
+  LE
+  ENTRY_VISA
+  POEA
+}
+
+enum RelationWithCandidate {
+  SELF
+  SPOUSE
+  CHILDREN
+  DEPENDENT
+}
+
+enum VariablePayType {
+  INCENTIVE
+  ATTENDANCE
+  CS_BONUS
+  POSITION_BONUS
+}
+
+// Main Candidate/Employee Model
+model Candidate {
+  id String @id @default(uuid())
+
+  // Employee/HR Identifiers
+  employeeId String? @unique // field by division er target
+  employeeNo String?
+  hrNo       String?
+
+  // Position & Application Info
+  positionAppliedFor String
+  howDidYouHear      String?
+
+  // Personal Information
+  fullName         String
+  nameWithInitials String
+  calledName       String
+
+  dateOfBirth  DateTime
+  placeOfBirth String
+
+  gender        Gender
+  maritalStatus MaritalStatus
+  religion      Religion?
+  otherReligion String?
+  nationality   String
+
+  // Identification
+  nicOrPassport String  @unique
+  isPassport    Boolean @default(false)
+  tinNumber     String? @unique
+
+  // Contact Information
+  contactNumber      String  @unique
+  email              String  @unique
+  permanentAddress   String
+  residentialAddress String
+  countryOfResidence String
+  province           String?
+
+  poeaClearanceDate DateTime?
+
+  // Residency
+  isExpat      Boolean    @default(false)
+  entryType    EntryType?
+  activeCarder Boolean?   @default(false)
+
+  // Employment Details
+  divisionCode     String
+  subdivisionCode  String?
+  departmentId     String
+  designationId    String
+  grade            String
+  employmentType   EmploymentType
+  commencementDate DateTime
+  joiningDate      DateTime?
+  contractEndDate  DateTime
+  probationPeriod  String
+  shiftTime        String
+  workLocation     String
+  workEmail        String?
+
+  // Compensation & Payroll
+  basicSalary     String
+  // allowance              String
+  epfEtfDeduction String?
+  otherAllowance  String?
+  currencyType    String  @default("USD")
+
+  // Bank Details
+  bankName          String?
+  bankAccountNumber String?
+  accountHolderName String?
+  bankBranch        String?
+  bankCode          String?
+  branchCode        String?
+  swiftCode         String?
+
+  // Current Employment (for applicants)
+  currentCompanyName      String?
+  currentHeadOrSupervisor String?
+  currentEmploymentPeriod String?
+  currentTelephoneNumber  String?
+  currentPositionHeld     String?
+  currentSalaryDrawn      String?
+  currentReasonOfLeaving  String?
+
+  // Health Information
+  physicalDisability String
+  majorIllnesses     String
+
+  // Previous PCB Employment
+  pcbDateOfAppointment DateTime?
+  pcbPosition          String?
+  pcbDivision          String?
+
+  // Document Flags
+  policeClearanceCertificate Boolean?
+  nicOrPassportDoc           Boolean?
+
+  // join status
+  divisionErMarkJoined        Boolean @default(false)
+  onBoardingReviewerConfirmed Boolean @default(false)
+  inductionCompleted          Boolean @default(false)
+  inductionDate               DateTime?
+  inductionBooked             Boolean @default(false)
+  inductionBookedDate         DateTime?
+  inductionBookingNotes       String?
+
+  requestNumber String?
+  leReapplyDate DateTime?
+
+  // leOrEntryVisaIssued  Boolean? @default(false)
+  isLeVisaIssued        Boolean? @default(false)
+  isEntryVisaIssued     Boolean? @default(false)
+  isRvIssued            Boolean? @default(false)
+  hasPoeaApproval       Boolean? @default(false)
+  pcecReferenceNumber   String?
+  isPcecCleared         Boolean? @default(false)
+  isPassportHandOvered  Boolean? @default(false)
+  isPassportCollected   Boolean? @default(false)
+  isHcuCleared          Boolean? @default(false)
+  hcuAppointmentConfirm Boolean? @default(false)
+  hcuSlotNotAvailable   Boolean? @default(false)
+
+  // Flight Details
+  flightNumber       String?
+  departureDateTime  DateTime?
+  arrivalDateTime    DateTime?
+  departureLocation  String?
+  arrivalLocation    String?
+  arrivalTime        String?
+  arrivalStatus      ArrivalStatus? @default(PENDING)
+  arrivalConfirmedAt DateTime?
+  arrivalConfirmedBy String?
+  flightApprovalStatus  String?        @default("APPROVED")
+  flightRejectionReason String?
+  hrbpConfirmed         Boolean?       @default(false)
+  hrbpRejectionReason   String?
+
+  airMailNumber String?
+
+  isDeleted Boolean @default(false)
+
+  // Relations
+  arrivalLetterEntries ArrivalLetterEntry[]
+  visaImmigration     CandidateVisaImmigration[]
+  emergencyContacts   CandidateEmergencyContact[]
+  languageSkills      CandidateLanguageSkill[]
+  computerSkills      CandidateComputerSkill[]
+  previousEmployments CandidatePreviousEmployment[]
+  educations          CandidateEducation[]
+  personalReferences  CandidatePersonalReference[]
+  documents           CandidateDocument[]
+  department          Department                    @relation(fields: [departmentId], references: [id])
+  designation         Designation                   @relation(fields: [designationId], references: [id])
+  allowances          CandidateAllowance[]
+  variablePays        CandidateVariablePay[]
+
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  pcecRequestItems        PcecRequestItem[]
+  rvRequestItems          RvRequestItem[]
+  dieRequestCandidates    DieRequestCandidate[]
+  employees               Employee?
+  leBatchItems            LeBatchItem[]
+  hcuBatchItems           HcuBatchItem[]
+  rvBatchItems            RvBatchItem[]
+  billingTransactions     BillingTransaction[]
+  coolingPeriods          CandidateCoolingPeriod[]
+  candidateEvents         CandidateEvent[]
+  pcecCoverLetterApproval PcecCoverLetterApproval?
+  workOrderResubmissions  WorkOrderResubmission[]
+  joiningConfirmation     CandidateJoiningConfirmation?
+  leHistory               CandidateLeHistory[]
+  changeRequests          EmployeeChangeRequest[]
+  inductionRequests       InductionRequest[]
+
+  @@index([employeeId])
+  @@index([email])
+  @@index([nicOrPassport])
+  @@index([divisionCode, subdivisionCode])
+  @@index([divisionCode])
+  @@index([subdivisionCode])
+}
+
+model CandidateAllowance {
+  id          String    @id @default(uuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  allowanceType String // example: "HOUSING", "TRANSPORT", "MEAL"
+  amount        String // or Float/Decimal if needed
+  currencyType  String @default("USD")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([candidateId])
+}
+
+// Visa & Immigration (for Expatriates)
+model CandidateVisaImmigration {
+  id          String    @id @default(uuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  relationWithCandidate RelationWithCandidate?
+  departureCountry      String?
+  // Embassy chosen for the DIE Request Letter (PP-1373); null = use the country default
+  embassyId             String?
+  embassy               Embassy? @relation(fields: [embassyId], references: [id], onDelete: SetNull)
+  employmentVisaReferences Json?
+
+  // Personal Information (for dependents/family members)
+  gender      Gender?
+  dateOfBirth DateTime?
+
+  // Passport Details
+  passportNumber      String    @unique
+  passportPlaceIssued String
+  passportDateIssued  DateTime
+  passportDateExpiry  DateTime
+  passportNationality String
+  passportFullName    String
+  passportComments    String?
+  naturalizationDate  DateTime?
+  naturalizationPlace String?
+  formerNationality   String?
+  applicantHeight     Int? // in cm
+  identificationMarks String?
+
+  // Landing Endorsement
+  landingEndorsementType         LandingEndorsementType?
+  landingEndorsementIssuedDate   DateTime?
+  landingEndorsementReissuedDate DateTime?
+
+  // Entry Visa
+  entryVisaIssuedDate   DateTime?
+  entryVisaReissuedDate DateTime?
+
+  // POEA
+  poeaClearanceDate     DateTime?
+  arrivalDateToSriLanka DateTime?
+
+  // Flight Details
+  flightNumber       String?
+  departureDateTime  DateTime?
+  arrivalDateTime    DateTime?
+  departureLocation  String?
+  arrivalLocation    String?
+  arrivalTime        String?
+  arrivalStatus      ArrivalStatus? @default(PENDING)
+  arrivalConfirmedAt DateTime?
+  arrivalConfirmedBy String?
+  flightApprovalStatus  String?        @default("APPROVED")
+  flightRejectionReason String?
+  hrbpConfirmed         Boolean?       @default(false)
+  hrbpRejectionReason   String?
+
+  airMailNumber String?
+
+  // Health Check
+  healthCheckAppointment     DateTime?
+  healthCheckAppointmentTime String?
+  /// Confirmed HCU time chosen by Visa Team when uploading booking (one of Division ER proposed slots)
+  hcuBookedAppointmentTime   String?
+  healthCheckResultStatus    HealthCheckStatus?
+  healthCheckPassedDate      DateTime?
+  hcuSlotNotAvailable        Boolean?           @default(false)
+
+  // Residence Visa
+  residenceVisaApplicationType ResidenceVisaApplicationType?
+  residenceVisaIssuedDate      DateTime?
+  residenceVisaValidityPeriod  String? // in days
+  residenceVisaExpiryDate      DateTime?
+  residenceVisaNumber          String?                       @unique
+
+  // Visa & Processing Status Flags
+  requestNumber         String?
+  isLeVisaIssued        Boolean? @default(false)
+  isEntryVisaIssued     Boolean? @default(false)
+  isRvIssued            Boolean? @default(false)
+  hasPoeaApproval       Boolean? @default(false)
+  pcecReferenceNumber   String?
+  isPcecCleared         Boolean? @default(false)
+  isPassportHandOvered  Boolean? @default(false)
+  isPassportCollected   Boolean? @default(false)
+  isHcuCleared          Boolean? @default(false)
+  hcuAppointmentConfirm Boolean? @default(false)
+
+  // Previous Passport & Visa
+  previousPassports      CandidatePreviousPassport[]
+  previousResidenceVisas CandidatePreviousResidenceVisa[]
+  documents              CandidateDocument[]
+  restampRequests        CandidateRestampRequest[]
+  leHistories            CandidateLeHistory[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model CandidatePreviousPassport {
+  id                String                   @id @default(uuid())
+  visaImmigrationId String
+  visaImmigration   CandidateVisaImmigration @relation(fields: [visaImmigrationId], references: [id], onDelete: Cascade)
+
+  passportNumber String
+  dateIssued     DateTime
+  dateExpiry     DateTime
+  placeIssued    String
+
+  createdAt DateTime @default(now())
+
+  @@index([visaImmigrationId])
+}
+
+model CandidatePreviousResidenceVisa {
+  id                String                   @id @default(uuid())
+  visaImmigrationId String
+  visaImmigration   CandidateVisaImmigration @relation(fields: [visaImmigrationId], references: [id], onDelete: Cascade)
+
+  visaNumber String
+  issuedDate DateTime
+  expiryDate DateTime
+
+  createdAt DateTime @default(now())
+
+  @@index([visaImmigrationId])
+}
+
+// Emergency Contact
+model CandidateEmergencyContact {
+  id          String    @id @default(uuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  emergencyContactName  String?
+  emergencyRelationship String?
+  emergencyAddress      String?
+  emergencyEmail        String?
+  emergencyOfficeNo     String?
+  emergencyMobileNo     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([candidateId])
+}
+
+// Language Skills
+model CandidateLanguageSkill {
+  id          String    @id @default(uuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  language   String
+  speak      SkillLevel?
+  speakLevel ProficiencyLevel?
+  read       SkillLevel?
+  readLevel  ProficiencyLevel?
+  write      SkillLevel?
+  writeLevel ProficiencyLevel?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([candidateId, language])
+  @@index([candidateId])
+}
+
+// Computer Skills
+model CandidateComputerSkill {
+  id          String    @id @default(uuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  skillName   String
+  proficiency SkillLevel
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([candidateId])
+}
+
+// Previous Employment (Simple)
+model CandidatePreviousEmployment {
+  id          String    @id @default(uuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  companyName      String
+  employmentPeriod String
+  reasonOfLeaving  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([candidateId])
+}
+
+// Education (Simple)
+model CandidateEducation {
+  id          String    @id @default(uuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  educationType EducationLevel
+  institution   String
+  yearFrom      DateTime
+  yearTo        DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([candidateId])
+}
+
+// Personal References (Detailed)
+model CandidatePersonalReference {
+  id          String    @id @default(uuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  name             String
+  designation      String
+  contactNo        String
+  emailAddress     String?
+  isFormerEmployer Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([candidateId])
+}
+
+// Document Management
+model CandidateDocument {
+  id          String     @id @default(uuid())
+  candidateId String?
+  candidate   Candidate? @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  visaImmigrationId String?
+  visaImmigration   CandidateVisaImmigration? @relation(fields: [visaImmigrationId], references: [id], onDelete: Cascade)
+
+  documentType String // e.g., "NIC", "PASSPORT", "CONTRACT", "CERTIFICATE", "INVITE-LETTER"
+  fileName     String
+  fileKey      String   @unique
+  fileSize     Int? // in bytes
+  mimeType     String?
+  uploadedAt   DateTime @default(now())
+  isApproved   Boolean  @default(false)
+  isRejected   Boolean  @default(false)
+  isHold       Boolean  @default(false)
+
+  notes String?
+
+  approvedBy String?
+  approvedAt DateTime?
+
+  @@index([candidateId])
+  @@index([documentType])
+  @@index([candidateId, documentType])
+}
+
+model CandidateVariablePay {
+  id          String    @id @default(uuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  variableType VariablePayType // INCENTIVE, ATTENDANCE, CS_BONUS, POSITION_BONUS
+  amount       String
+  currencyType String          @default("USD")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([candidateId])
+}
+
+// not joined
+model CandidateCoolingPeriod {
+  id String @id @default(uuid())
+
+  // Candidate Identifiers
+  email         String?
+  phoneNumber   String?
+  nicOrPassport String?
+  isPassport    Boolean? @default(false)
+
+  divisionCode   String?
+  subDivisonCode String?
+
+  // not joined Control
+  blockedReason String?
+  blockedAt     DateTime @default(now())
+  blockedUntil  DateTime // normally blockedAt + 6 months
+
+  // Reference Candidate (optional)
+  candidateId String?
+  candidate   Candidate? @relation(fields: [candidateId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+  @@index([phoneNumber])
+  @@index([nicOrPassport])
+}

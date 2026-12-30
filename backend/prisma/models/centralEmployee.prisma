@@ -1,0 +1,412 @@
+enum EmployeeStatus {
+  ACTIVE
+  INACTIVE
+  TERMINATED
+  ONBOARDING
+}
+
+enum VisaStatus {
+  NOT_REQUIRED
+  PENDING
+  ACTIVE
+  EXPIRED
+}
+
+
+model CentralEmployee {
+  id String @id @default(uuid())
+
+  // ================= Employee/HR Identifiers =================
+  employeeId String?  @unique
+  employeeNo String?  @unique
+  hrNo       String?
+
+  // ================= Position & Application Info =================
+  // positionAppliedFor String
+  // howDidYouHear      String?
+
+  // ================= Personal Information =================
+  fullName         String
+  nameWithInitials String
+  calledName       String
+
+  dateOfBirth  DateTime
+  placeOfBirth String
+
+  gender        Gender
+  maritalStatus MaritalStatus
+  religion      Religion?
+  nationality   String
+
+  // ================= Identification =================
+  nicOrPassport String  @unique
+  isPassport    Boolean @default(false)
+  tinNumber     String  @unique
+
+  // ================= Contact Information =================
+  contactNumber      String @unique
+  email              String @unique
+  permanentAddress   String
+  residentialAddress String
+  countryOfResidence String
+  province           String
+
+  // ================= Residency =================
+  isExpat      Boolean   @default(false)
+  entryType    EntryType?
+  activeCarder Boolean?  @default(false)
+
+  // ================= Employment Details =================
+  // divisionCode     String
+  // subdivisionCode  String?
+  departmentId     String
+  designationId    String
+  grade            String
+  employmentType   EmploymentType
+  commencementDate DateTime
+  contractEndDate  DateTime?
+  probationPeriod  String?
+  shiftTime        String
+  workLocation     String
+  workEmail        String?
+
+  // ================= Compensation & Payroll =================
+  basicSalary     Decimal
+  epfEtfDeduction Decimal?
+  otherAllowance  Decimal?
+  currencyType    String @default("USD")
+
+  // ================= Bank Details =================
+  bankName          String?
+  bankAccountNumber String?
+  accountHolderName String?
+  bankBranch        String?
+  bankCode          String?
+  branchCode        String?
+  swiftCode         String?
+
+  // ================= Current Employment (for applicants) =================
+  currentCompanyName      String?
+  currentHeadOrSupervisor String?
+  currentEmploymentPeriod String?
+  currentTelephoneNumber  String?
+  currentPositionHeld     String?
+  currentSalaryDrawn      String?
+  currentReasonOfLeaving  String?
+
+  // ================= Health Information =================
+  physicalDisability String?
+  majorIllnesses     String?
+
+  // ================= Previous PCB Employment =================
+  pcbDateOfAppointment DateTime?
+  pcbPosition          String?
+  pcbDivision          String?
+
+  // ================= Document Flags =================
+  // policeClearanceCertificate Boolean? @default(false)
+  // nicOrPassportDoc           Boolean? @default(false)
+
+  // ================= Join Status =================
+  // divisionErMarkJoined        Boolean @default(false)
+  // onBoardingReviewerConfirmed Boolean @default(false)
+
+  // requestNumber        String?
+  // isLeVisaIssued       Boolean? @default(false)
+  // isEntryVisaIssued    Boolean? @default(false)
+  // hasPoeaApproval      Boolean? @default(false)
+  // pcecReferenceNumber  String?
+  // isPcecCleared        Boolean? @default(false)
+  // isPassportHandOvered Boolean? @default(false)
+  // isPassportCollected  Boolean? @default(false)
+  // isHcuCleared         Boolean? @default(false)
+  // hcuAppointmentConfirm Boolean? @default(false)
+
+  // ================= Flight Details =================
+  // flightNumber      String?
+  // departureDateTime DateTime?
+  // arrivalDateTime   DateTime?
+  // departureLocation String?
+  // arrivalLocation   String?
+
+  // ================= CENTRAL SYSTEM STATUS =================
+  employeeStatus EmployeeStatus @default(ONBOARDING)
+
+  visaStatus     VisaStatus @default(NOT_REQUIRED)
+  visaExpiryDate DateTime?
+
+  joinedAt DateTime?
+  exitedAt DateTime?
+
+  // onboardingCompleted Boolean @default(false)
+  // documentsVerified   Boolean @default(false)
+  // medicalCleared      Boolean @default(false)
+
+  // ================= Relations =================
+  visaImmigration     CentralEmployeeVisaImmigration[]
+  emergencyContacts   CentralEmployeeEmergencyContact[]
+  languageSkills      CentralEmployeeLanguageSkill[]
+  computerSkills      CentralEmployeeComputerSkill[]
+  previousEmployments CentralEmployeePreviousEmployment[]
+  educations          CentralEmployeeEducation[]
+  personalReferences  CentralEmployeePersonalReference[]
+  documents           CentralEmployeeDocument[]
+  allowances          CentralEmployeeAllowance[]
+  variablePays        CentralEmployeeVariablePay[]
+
+  department  Department  @relation(fields: [departmentId], references: [id])
+  designation Designation @relation(fields: [designationId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+  @@index([email])
+  @@index([nicOrPassport])
+  // @@index([divisionCode, subdivisionCode])
+  // @@index([divisionCode])
+  // @@index([subdivisionCode])
+}
+
+model CentralEmployeeAllowance {
+  id String @id @default(uuid())
+
+  employeeId String
+  employee   CentralEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  allowanceType String
+  amount        Decimal
+  currencyType  String @default("USD")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+model CentralEmployeeVariablePay {
+  id String @id @default(uuid())
+
+  employeeId String
+  employee   CentralEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  variableType VariablePayType
+  amount       Decimal
+  currencyType String @default("USD")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+model CentralEmployeeVisaImmigration {
+  id String @id @default(uuid())
+
+  employeeId String
+  employee   CentralEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  relationWithCandidate RelationWithCandidate?
+  departureCountry      String?
+
+  gender      Gender?
+  dateOfBirth DateTime?
+
+  passportNumber      String @unique
+  passportPlaceIssued String
+  passportDateIssued  DateTime
+  passportDateExpiry  DateTime
+  passportNationality String
+  passportFullName    String
+  passportComments    String?
+  naturalizationDate  DateTime?
+  naturalizationPlace String?
+  formerNationality   String?
+  applicantHeight     Int?
+  identificationMarks String?
+
+  landingEndorsementType         LandingEndorsementType?
+  landingEndorsementIssuedDate   DateTime?
+  landingEndorsementReissuedDate DateTime?
+
+  entryVisaIssuedDate   DateTime?
+  entryVisaReissuedDate DateTime?
+
+  poeaClearanceDate     DateTime?
+  arrivalDateToSriLanka DateTime?
+
+  healthCheckAppointment     DateTime?
+  healthCheckAppointmentTime String?
+  healthCheckResultStatus    HealthCheckStatus?
+
+  residenceVisaApplicationType ResidenceVisaApplicationType?
+  residenceVisaIssuedDate      DateTime?
+  residenceVisaValidityPeriod  String?
+  residenceVisaExpiryDate      DateTime?
+  residenceVisaNumber          String? @unique
+
+  previousPassports      CentralEmployeePreviousPassport[]
+  previousResidenceVisas CentralEmployeePreviousResidenceVisa[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+model CentralEmployeePreviousPassport {
+  id String @id @default(uuid())
+
+  visaImmigrationId String
+  visaImmigration   CentralEmployeeVisaImmigration @relation(fields: [visaImmigrationId], references: [id], onDelete: Cascade)
+
+  passportNumber String
+  dateIssued     DateTime
+  dateExpiry     DateTime
+  placeIssued    String
+
+  createdAt DateTime @default(now())
+
+  @@index([visaImmigrationId])
+}
+
+model CentralEmployeePreviousResidenceVisa {
+  id String @id @default(uuid())
+
+  visaImmigrationId String
+  visaImmigration   CentralEmployeeVisaImmigration @relation(fields: [visaImmigrationId], references: [id], onDelete: Cascade)
+
+  visaNumber String
+  issuedDate DateTime
+  expiryDate DateTime
+
+  createdAt DateTime @default(now())
+
+  @@index([visaImmigrationId])
+}
+
+model CentralEmployeeEmergencyContact {
+  id String @id @default(uuid())
+
+  employeeId String
+  employee   CentralEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  emergencyContactName  String?
+  emergencyRelationship String?
+  emergencyAddress      String?
+  emergencyEmail        String?
+  emergencyOfficeNo     String?
+  emergencyMobileNo     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+model CentralEmployeeLanguageSkill {
+  id String @id @default(uuid())
+
+  employeeId String
+  employee   CentralEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  language   String
+  speak      SkillLevel?
+  speakLevel ProficiencyLevel?
+  read       SkillLevel?
+  readLevel  ProficiencyLevel?
+  write      SkillLevel?
+  writeLevel ProficiencyLevel?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([employeeId, language])
+  @@index([employeeId])
+}
+
+model CentralEmployeeComputerSkill {
+  id String @id @default(uuid())
+
+  employeeId String
+  employee   CentralEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  skillName   String
+  proficiency SkillLevel
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+model CentralEmployeePreviousEmployment {
+  id String @id @default(uuid())
+
+  employeeId String
+  employee   CentralEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  companyName      String
+  employmentPeriod String
+  reasonOfLeaving  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+model CentralEmployeeEducation {
+  id String @id @default(uuid())
+
+  employeeId String
+  employee   CentralEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  educationType EducationLevel
+  institution   String
+  yearFrom      DateTime
+  yearTo        DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+model CentralEmployeePersonalReference {
+  id String @id @default(uuid())
+
+  employeeId String
+  employee   CentralEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  name             String
+  designation      String
+  contactNo        String
+  emailAddress     String?
+  isFormerEmployer Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+model CentralEmployeeDocument {
+  id String @id @default(uuid())
+
+  employeeId String
+  employee   CentralEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  documentType String
+  fileName     String
+  fileKey      String @unique
+  fileSize     Int?
+  mimeType     String?
+  uploadedAt   DateTime @default(now())
+
+  notes String?
+
+  @@index([employeeId])
+  @@index([documentType])
+  @@index([employeeId, documentType])
+}

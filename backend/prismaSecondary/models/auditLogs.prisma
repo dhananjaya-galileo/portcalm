@@ -1,0 +1,34 @@
+model AuditLog {
+  id          String   @id @default(uuid())
+  userId      String?
+  userEmail   String?
+  role        String?
+
+  action      String?  // CREATE | UPDATE | DELETE | LOGIN
+  entity      String?  // User | Division | Candidate
+  entityId    String?
+
+  before      Json?
+  after       Json?
+
+  ipAddress   String?
+  userAgent   String?
+  requestPath String?
+  method      String?
+
+  deviceInfo  Json?    // { browser, browserVersion, os, osVersion, deviceType, deviceVendor, deviceModel }
+  location    Json?    // { country, region, city, timezone, ll: [latitude, longitude] }
+
+  createdAt   DateTime @default(now())
+
+  // createdAt backs every list/stats query (default sort + the always-applied
+  // date range filter). The rest back the individual filter dropdowns and
+  // the exact-match lookups in findByFilter/findByUserIdOrEntityIds
+  // (getUserTimeline, entity-linked log lookups).
+  @@index([createdAt])
+  @@index([entity])
+  @@index([action])
+  @@index([userEmail])
+  @@index([userId])
+  @@index([entityId])
+}

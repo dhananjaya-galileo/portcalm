@@ -1,0 +1,247 @@
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum BillingCategory {
+  LEP        // Landing Endorsement Processing
+  RVP        // Resident Visa Processing
+  ONB        // Onboarding Processing Fee
+  HRM        // HR Management Fee
+  HR_REVENUE // Aggregate HR Revenue Report: ONB + HRM (one record per billing period)
+  VISA_REVENUE // Aggregate Visa Revenue Report: LEP + RVP (one record per billing period)
+}
+
+enum BillingApprovalFlowType {
+  LEP
+  RVP
+  ONB
+  HRM
+  HR_REVENUE
+  VISA_REVENUE
+}
+
+enum BillingReportStatus {
+  DRAFT
+  SUBMITTED
+  IN_PROGRESS
+  APPROVED
+  REJECTED
+}
+
+enum BillingApprovalAction {
+  APPROVED
+  REJECTED
+}
+
+// Higher-authority approval of a new report version that dropped an employee
+enum BillingVersionApprovalStatus {
+  NONE
+  REQUIRED // an employee is missing, not sent for approval yet
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// ─── Billing Period ──────────────────────────────────────────────────────────
+
+model BillingPeriod {
+  id           String   @id @default(uuid())
+  startDate    DateTime
+  endDate      DateTime
+  billingMonth String // e.g. "June 2026"
+
+  transactions BillingTransaction[]
+  reports      BillingReport[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ─── Billing Transaction ─────────────────────────────────────────────────────
+
+model BillingTransaction {
+  id String @id @default(uuid())
+
+  candidateId String? // set for all candidates
+  employeeId  String? // set only for standalone employees (no candidateId)
+
+  // "" = this row is the entity's own (SELF) charge.
+  // Set = this row is a single dependent's charge, billed independently of the
+  // entity's own eligibility for the period. The ID refers to whichever visa
+  // model applies — CandidateVisaImmigration when candidateId is set (and no
+  // linked employee), EmployeeVisaImmigration when employeeId is set — resolved
+  // in application code, not a DB-level FK (see billingTransaction.repository.ts).
+  // Deliberately NOT NULL (default "") — Postgres unique indexes treat NULL as
+  // distinct from NULL, which would silently defeat the uniqueness constraint
+  // below for every ordinary SELF row (breaking upsert idempotency on repeat
+  // billing runs and duplicate-prevention on manual transaction creation).
+  dependentVisaImmigrationId String @default("")
+
+  billingPeriodId String
+  divisionCode    String
+  // Snapshot of the subdivision this transaction was billed against at creation time.
+  // Normally the entity's live subdivisionCode, but rules (e.g. HRM) may override it —
+  // for example, attributing a transferred employee's fee to their pre-transfer subdivision.
+  // Null falls back to the entity's live subdivisionCode (see generateReports()).
+  subdivisionCode String?
+  billingCategory BillingCategory
+  amount          Decimal         @db.Decimal(10, 2)
+  createdDate     DateTime        @default(now())
+
+  candidate     Candidate?    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  employee      Employee?     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  billingPeriod BillingPeriod @relation(fields: [billingPeriodId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateId, dependentVisaImmigrationId, billingPeriodId, billingCategory])
+  @@unique([employeeId, dependentVisaImmigrationId, billingPeriodId, billingCategory])
+  @@index([candidateId])
+  @@index([employeeId])
+  @@index([billingPeriodId])
+  @@index([divisionCode, billingPeriodId, billingCategory])
+}
+
+// ─── Billing Report ──────────────────────────────────────────────────────────
+//
+//  One report = one division + one subdivision + one period + one billing category
+
+model BillingReport {
+  id String @id @default(uuid())
+
+  billingPeriodId String
+  divisionCode    String
+  subdivisionCode String          @default("")
+  billingCategory BillingCategory
+
+  status           BillingReportStatus @default(DRAFT)
+  currentStepOrder Int?
+
+  totalAmount   Decimal @db.Decimal(12, 2) // snapshot when report is generated
+  employeeCount Int
+
+  submittedAt DateTime?
+  submittedBy String? // userId
+
+  rejectionReason String?
+
+  currentVersion        Int                          @default(1)
+  rejectedAtStepOrder   Int?
+  rejectedAtVersion     Int?
+  versionApprovalStatus BillingVersionApprovalStatus @default(NONE)
+
+  billingPeriod BillingPeriod           @relation(fields: [billingPeriodId], references: [id])
+  approvals     BillingReportApproval[]
+  versions      BillingReportVersion[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([billingPeriodId, divisionCode, subdivisionCode, billingCategory])
+  @@index([divisionCode, subdivisionCode, billingPeriodId])
+  @@index([status])
+}
+
+// ─── Billing Report Approval ─────────────────────────────────────────────────
+
+model BillingReportApproval {
+  id           String                @id @default(uuid())
+  reportId     String
+  stepOrder    Int
+  stepLabel    String
+  action       BillingApprovalAction
+  approvedById String                // userId
+  approverName String?
+  approverRole String?
+  signatureData String?              @db.Text
+  notes        String?
+  approvedAt   DateTime              @default(now())
+
+  version           Int     @default(1)
+  isVersionApproval Boolean @default(false) // higher-authority decision on a version, not a flow step
+
+  report BillingReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@index([approvedById])
+}
+
+// ─── Billing Report Version ──────────────────────────────────────────────────
+//
+//  The saved rows of one report version — what approvers see and exports use.
+//  Rows hold no NIC/passport: it is resolved live for display, and only a keyed
+//  hash of each row (including the NIC) is stored for change detection.
+
+model BillingReportVersion {
+  id       String @id @default(uuid())
+  reportId String
+  version  Int
+
+  // Version this one is compared against for missing employees (null for the first)
+  previousVersion Int?
+
+  employeeRows  Json
+  dependentRows Json
+  missingRows   Json?
+
+  totalAmount   Decimal @db.Decimal(12, 2)
+  employeeCount Int
+
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  report BillingReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@unique([reportId, version])
+}
+
+// ─── Billing Approval Flow Config ────────────────────────────────────────────
+//
+//  Super admin configures separate ordered steps per billing report type.
+//  Each flowType has its own independent approval chain.
+
+model BillingApprovalFlowStep {
+  id           String                  @id @default(uuid())
+  flowType     BillingApprovalFlowType
+  order        Int
+  label        String
+  allowedRoles String[]
+  isActive     Boolean                 @default(true)
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+
+  @@unique([flowType, order])
+  @@index([flowType])
+}
+
+// ─── RV Billing Date Source Config (per subdivision, effective-dated) ───────
+//
+//  Visa team can switch a subdivision between RV issue date / RV payment date.
+//  Changes are never destructive — the previous row is closed via effectiveTo,
+//  so past billing periods always resolve the config that was actually live
+//  at the time, even if re-run or previewed after a later change.
+
+model SubDivisionRvBillingConfig {
+  id                 String    @id @default(uuid())
+  subdivisionCode    String // SubDivisions.lobCode
+  rvBillingDateField String // key into RV_BILLING_DATE_FIELDS registry
+  effectiveFrom      DateTime // start of the BillingPeriod this takes effect from
+  effectiveTo        DateTime? // null = currently active
+  changedBy          String? // userId
+  createdAt          DateTime  @default(now())
+
+  @@index([subdivisionCode, effectiveFrom])
+}
+
+// ─── Billing audit outbox (SEC-28) ───────────────────────────────────────────
+// Holds a billing audit entry whose queue write failed (for example Redis down),
+// so the entry is not lost. The billing audit worker re-sends the oldest rows and
+// deletes each one once it is on the queue.
+
+model BillingAuditOutbox {
+  id        String   @id @default(uuid())
+  storage   String // "mongo" | "postgres"
+  payload   Json
+  attempts  Int      @default(0)
+  lastError String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

@@ -1,0 +1,120 @@
+enum UserTag {
+  TEST
+}
+
+// Groups multiple User accounts that belong to the same real person (e.g.
+// someone holding 3 separate logins), so reports can count them as one.
+model UserGroup {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @db.VarChar(255)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  users User[]
+}
+
+model User {
+  id                  String               @id @default(uuid()) @db.Uuid
+  publicId            String               @default(uuid()) @db.Uuid
+  email               String               @unique @db.VarChar(255)
+  phone               String?              @db.VarChar(20)
+  passwordHash        String
+  lastLoginAt         DateTime?            @db.Timestamptz(6)
+  isActive            Boolean              @default(true)
+  isDeleted           Boolean              @default(false)
+  createdAt           DateTime             @default(now()) @db.Timestamptz(6)
+  createdBy           String?              @db.Uuid
+  updatedAt           DateTime?            @db.Timestamptz(6)
+  updatedBy           String?              @db.Uuid
+  role                String
+  deletedAt           DateTime?            @db.Timestamptz(6)
+  deletedBy           String?              @db.Uuid
+  // divisionId          Int?
+  name                String?              @db.VarChar(255)
+  team                String?
+  isInvited           Boolean              @default(true) // email sent
+  isAccepted          Boolean              @default(false) // user has set their password
+  tags                UserTag[]            @default([])
+  userGroupId         String?              @db.Uuid
+  userGroup           UserGroup?           @relation(fields: [userGroupId], references: [id])
+  refreshTokens       RefreshToken[]
+  userRoles           UserRoles[]
+  passwordResetTokens PasswordResetToken[]
+  userDivisionScopes  UserDivisionScope[]
+
+  hrbpSubDivisions         SubDivisions[]          @relation("SubdivisionErBP")
+  hrbpHeadSubDivisions     SubDivisions[]          @relation("SubdivisionErBPHead")
+  clientServiceHeadSubDivisions SubDivisions[]     @relation("SubdivisionClientServiceHead")
+  clientServiceTeamSubDivisions SubDivisions[]     @relation("SubdivisionClientServiceTeam")
+  clientServiceTeamMemberships  SubDivisionClientServiceMember[] @relation("UserClientServiceTeamMemberships")
+  hrbpMemberships               SubDivisionHrbpMember[]          @relation("UserHrbpMemberships")
+  divisionErSubDivisions   SubDivisions[]          @relation("SubDivisiondivisionEr")
+  divisionHeadSubDivisions SubDivisions[]          @relation("SubDivisiondivisionHead")
+  onboardingForm           OnboardingForm[]        @relation("CandidateFormUploadByUserRelation")
+  approvalTransaction      ApprovalTransaction[]   @relation("ActedByUserRelation")
+  // employees         Employee[]
+  ownedDivisions           Divisions[]             @relation("DivisionOwner")
+  notifications            Notification[]
+  notificationPreferences  NotificationPreference?
+  supervisorMappings       SupervisorMapping[]
+  documents                UserDocument[]
+  onboardingDraft          CandidateOnboardingDraft?
+
+  employeeChangeRequestsRequested EmployeeChangeRequest[] @relation("EmployeeChangeRequestRequestedBy")
+  employeeChangeRequestsReviewed  EmployeeChangeRequest[] @relation("EmployeeChangeRequestReviewedBy")
+  employeeApprovalTransactions    EmployeeApprovalTransaction[]    @relation("ActedByUserRelation")
+  candidateApprovalTransactions   CandidateApprovalTransaction[]   @relation("CandidateActedByUserRelation")
+
+  cancelOrWithdrawRequestsMade    CandidateCancelOrWithdrawRequest[] @relation("CancelOrWithdrawRequestedByUserRelation")
+  cancelOrWithdrawRequestsDecided CandidateCancelOrWithdrawRequest[] @relation("CancelOrWithdrawDecidedByUserRelation")
+
+  initiatedTransfers          TransferRequest[]              @relation("TransferInitiatedBy")
+  transferApprovalTransactions TransferApprovalTransaction[] @relation("TransferActedBy")
+
+  waivedVisaPenalties VisaPenalty[] @relation("VisaPenaltyWaivedBy")
+
+  adhocReviewCancelWithdrawRequests  AdhocReview[] @relation("AdhocReviewCancelWithdrawRequestedBy")
+  adhocReviewCancelWithdrawDecisions AdhocReview[] @relation("AdhocReviewCancelWithdrawDecisionBy")
+
+  behavioralIssueCancelWithdrawRequests  BehavioralIssue[] @relation("BehavioralIssueCancelWithdrawRequestedBy")
+  behavioralIssueCancelWithdrawDecisions BehavioralIssue[] @relation("BehavioralIssueCancelWithdrawDecisionBy")
+
+  performanceReviewCancelWithdrawRequests  PerformanceReview[] @relation("PerformanceReviewCancelWithdrawRequestedBy")
+  performanceReviewCancelWithdrawDecisions PerformanceReview[] @relation("PerformanceReviewCancelWithdrawDecisionBy")
+
+  resignationCancelWithdrawRequests  EmployeeResignation[] @relation("ResignationCancelWithdrawRequestedBy")
+  resignationCancelWithdrawDecisions EmployeeResignation[] @relation("ResignationCancelWithdrawDecisionBy")
+
+  @@index([email])
+  @@index([phone])
+  @@index([createdAt])
+  @@index([userGroupId])
+}
+
+model UserDocument {
+  id     String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  fileName String  @db.VarChar(255)
+  fileKey  String  @unique @db.VarChar(500) // S3/storage key
+  fileSize Int? // in bytes
+  mimeType String? @db.VarChar(100)
+
+  isApproved Boolean   @default(false)
+  approvedBy String?   @db.Uuid
+  approvedAt DateTime? @db.Timestamptz(6)
+
+  notes String?
+
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime? @db.Timestamptz(6)
+  deletedBy String?   @db.Uuid
+
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  createdBy String?   @db.Uuid
+  updatedAt DateTime? @db.Timestamptz(6)
+  updatedBy String?   @db.Uuid
+
+  @@index([userId])
+}

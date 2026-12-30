@@ -1,0 +1,131 @@
+enum EmployeeEventType {
+    RENEWAL
+    RESTAMPING
+    VISA_TRANSFER
+    CONTRACT_UPDATE
+}
+
+enum EventStatus {
+    PENDING
+    IN_APPROVAL
+    APPROVED
+    REJECTED
+    CANCELLED
+}
+
+model ApprovalTemplate {
+    id        String            @id @default(uuid()) @db.Uuid
+    eventType EmployeeEventType
+    name      String
+    isActive  Boolean           @default(true)
+
+    steps ApprovalTemplateStep[]
+
+    employeeApprovals EmployeeApproval[]
+}
+
+model ApprovalTemplateStep {
+    id          String  @id @default(uuid()) @db.Uuid
+    templateId  String  @db.Uuid
+    stepOrder   Int
+    roleId      String  @db.Uuid
+    canSendBack Boolean @default(true)
+
+    role     Roles            @relation(fields: [roleId], references: [id])
+    template ApprovalTemplate @relation(fields: [templateId], references: [id])
+
+    employeeApprovals EmployeeApproval[]
+
+    @@unique([templateId, stepOrder])
+}
+
+model EmployeeEvent {
+    id         String            @id @default(uuid()) @db.Uuid
+    employeeId String
+    eventType  EmployeeEventType
+    status     EventStatus       @default(PENDING)
+    createdBy  String            @db.Uuid
+    createdAt  DateTime          @default(now())
+
+    employee Employee @relation(fields: [employeeId], references: [id])
+
+    approval        EmployeeApproval?
+    profileUpdateRequest EmployeeProfileUpdateRequest?
+    documentUploadRequest EmployeeDocumentUploadRequest?
+    restampRequests EmployeeRestampRequest[]
+}
+
+model EmployeeProfileUpdateRequest {
+    id        String  @id @default(uuid()) @db.Uuid
+    eventId   String  @unique @db.Uuid
+    payload   Json
+    createdAt DateTime @default(now())
+
+    event EmployeeEvent @relation(fields: [eventId], references: [id])
+}
+
+model EmployeeDocumentUploadRequest {
+    id        String  @id @default(uuid()) @db.Uuid
+    eventId   String  @unique @db.Uuid
+    documents Json
+    createdAt DateTime @default(now())
+
+    event EmployeeEvent @relation(fields: [eventId], references: [id])
+}
+
+model EmployeeRestampRequest {
+    id                  String   @id @default(uuid()) @db.Uuid
+    eventId             String   @db.Uuid
+    visaImmigrationId   String
+
+    passportNumber      String
+    passportFullName    String
+    passportNationality String
+    passportPlaceIssued String
+    passportDateIssued  DateTime
+    passportDateExpiry  DateTime
+    passportComments    String?
+
+    documentFileKey  String?
+    documentFileName String?
+    documentFileSize Int?
+    documentMimeType String?
+
+    isApplied Boolean  @default(false)
+    createdAt DateTime @default(now())
+
+    event           EmployeeEvent           @relation(fields: [eventId], references: [id])
+    visaImmigration EmployeeVisaImmigration @relation(fields: [visaImmigrationId], references: [id])
+
+    @@index([eventId])
+    @@index([visaImmigrationId])
+}
+
+model EmployeeApproval {
+    id          String         @id @default(uuid()) @db.Uuid
+    eventId     String         @unique @db.Uuid
+    templateId  String         @db.Uuid
+    currentStep Int
+    pendingAtId String         @db.Uuid
+    status      ApprovalStatus @default(PENDING)
+
+    event     EmployeeEvent        @relation(fields: [eventId], references: [id])
+    template  ApprovalTemplate     @relation(fields: [templateId], references: [id])
+    pendingAt ApprovalTemplateStep @relation(fields: [pendingAtId], references: [id])
+
+    transactions EmployeeApprovalTransaction[]
+}
+
+model EmployeeApprovalTransaction {
+    id         String         @id @default(uuid()) @db.Uuid
+    approvalId String         @db.Uuid
+    stepOrder  Int
+    userId     String         @db.Uuid
+    action     ApprovalAction
+    actedBy    String         @db.Uuid
+    comment    String?
+    actedAt    DateTime       @default(now())
+
+    approval EmployeeApproval @relation(fields: [approvalId], references: [id])
+    user     User             @relation("ActedByUserRelation", fields: [actedBy], references: [id])
+}

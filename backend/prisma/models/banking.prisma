@@ -1,0 +1,24 @@
+model Bank {
+  id        String          @id @default(uuid())
+  name      String
+  code      String       @unique
+  branches  BankBranch[]
+
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+model BankBranch {
+  id         String      @id @default(uuid())
+  name       String
+  code       String
+  swiftCode  String
+
+  bankId     String
+  bank       Bank     @relation(fields: [bankId], references: [id], onDelete: Cascade)
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([bankId, code])  // branch code must be unique inside the same bank
+}

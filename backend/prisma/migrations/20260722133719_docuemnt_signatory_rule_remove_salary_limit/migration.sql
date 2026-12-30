@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "DocumentSignatoryRule" ALTER COLUMN "fromSalary" SET DATA TYPE DECIMAL(65,30),
+ALTER COLUMN "toSalary" SET DATA TYPE DECIMAL(65,30);

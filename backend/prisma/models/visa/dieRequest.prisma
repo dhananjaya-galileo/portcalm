@@ -1,0 +1,45 @@
+enum DieBatchType {
+    CANDIDATE
+    EMPLOYEE
+    DEPENDANT
+}
+
+model DieRequestBatch {
+    id String @id @default(uuid()) @db.Uuid
+
+    batchType DieBatchType @default(CANDIDATE)
+
+    pcecRefNo            String
+    coverLetterIssueDate DateTime?
+    coverLetterKey       String?
+    requestLetterKey     String?
+
+    issueDate DateTime?
+
+    status       BatchStatus @default(OPEN)
+    isApproved   Boolean     @default(false)
+    approvedBy   String?
+    documentKeys String[]    @default([])
+
+    createdAt DateTime @default(now())
+
+    candidates DieRequestCandidate[]
+}
+
+model DieRequestCandidate {
+    id String @id @default(uuid()) @db.Uuid
+
+    dieRequestBatchId String          @db.Uuid
+    dieRequestBatch   DieRequestBatch @relation(fields: [dieRequestBatchId], references: [id])
+
+    candidateId String?
+    candidate   Candidate? @relation(fields: [candidateId], references: [id])
+
+    employeeId String?
+    employee   Employee? @relation(fields: [employeeId], references: [id])
+
+    createdAt DateTime @default(now())
+
+    @@index([dieRequestBatchId])
+    @@index([candidateId])
+}

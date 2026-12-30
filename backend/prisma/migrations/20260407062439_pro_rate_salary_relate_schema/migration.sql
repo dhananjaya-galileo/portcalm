@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Payroll" ADD COLUMN     "proRateFactor" DOUBLE PRECISION NOT NULL DEFAULT 1;

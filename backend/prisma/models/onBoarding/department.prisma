@@ -1,0 +1,37 @@
+enum Level {
+  JUNIOR
+  ENTRY_MID
+  SENIOR
+}
+
+model Department {
+  id           String        @id @default(uuid())
+  name         String        @unique
+
+  designations Designation[]
+  candidates   Candidate[]
+  employees  Employee[]
+  centralEmployee CentralEmployee[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Designation {
+  id            String     @id @default(uuid())
+  title         String
+  level         Level
+
+  departmentId  String
+  department    Department @relation(fields: [departmentId], references: [id])
+
+  candidates    Candidate[]
+  employees  Employee[]
+  centralEmployee CentralEmployee[]
+  performanceReviews PerformanceReview[]
+  employeeConfirmations EmployeeConfirmation[]
+  adhocReviews       AdhocReview[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

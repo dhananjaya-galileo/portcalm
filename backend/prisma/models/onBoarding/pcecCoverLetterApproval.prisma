@@ -1,0 +1,86 @@
+enum PcecApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ResubmissionStatus {
+  NONE
+  PENDING_DIV_HEAD
+  PENDING_VISA_HEAD
+  REOPENED
+  PENDING_FINAL_DIV_HEAD
+  APPROVED
+  REJECTED
+}
+
+model PcecCoverLetterApproval {
+  id                      String              @id @default(uuid()) @db.Uuid
+  candidateId             String              @unique
+  divisionCode            String
+  subdivisionCode         String?
+  uploadedAt              DateTime
+  expiresAt               DateTime
+  status                  PcecApprovalStatus  @default(PENDING)
+  reviewedBy              String?
+  reviewedAt              DateTime?
+  notes                   String?
+  heldAt                  DateTime?
+  resubmissionStatus      ResubmissionStatus  @default(NONE)
+  resubmissionRequestedAt DateTime?
+  resubmissionReason      String?
+  resubmissionNotes       String?
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+
+  candidate Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([divisionCode, subdivisionCode])
+  @@index([status])
+  @@index([resubmissionStatus])
+}
+
+enum WoResubmissionStatus {
+  PENDING_DIV_HEAD
+  PENDING_VISA_HEAD
+  READY_FOR_RESUBMISSION
+  RESUBMISSION_PENDING_DIV_HEAD
+  RESUBMISSION_PENDING_VISA_HEAD
+  RESUBMISSION_APPROVED
+  PENDING_VISA_HEAD_OVER_60
+  COMPLETED
+  REJECTED
+}
+
+model WorkOrderResubmission {
+  id                   String               @id @default(uuid()) @db.Uuid
+  candidateId          String
+  triggerAction        String
+  initiatedBy          String
+  initiatedByName      String?
+  initiatedRole        String
+  initiatedAt          DateTime             @default(now())
+  divHeadApprovedBy    String?
+  divHeadApprovedName  String?
+  divHeadApprovedAt    DateTime?
+  visaHeadApprovedBy   String?
+  visaHeadApprovedName String?
+  visaHeadApprovedAt   DateTime?
+  status               WoResubmissionStatus @default(PENDING_DIV_HEAD)
+  isOver60Days         Boolean              @default(false)
+  daysElapsed          Int                  @default(0)
+  reason               String?
+  notes                String?
+  newCommencementDate  DateTime?
+  oldCoverLetterKey    String?
+  sourceDieBatchId     String?
+  targetDieBatchId     String?
+  leBatchId            String?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  candidate Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([candidateId])
+  @@index([status])
+}

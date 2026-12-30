@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS "Candidate_employeeNo_key";

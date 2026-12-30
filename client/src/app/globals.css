@@ -1,0 +1,49 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "react-phone-input-2/lib/style.css";
+@import "react-datepicker/dist/react-datepicker.css";
+
+
+/* Fix react-datepicker inside modals: render above dialog, prevent clipping */
+.react-datepicker-popper {
+  z-index: 9999 !important;
+}
+.react-datepicker-popper[data-placement^="bottom"] {
+  padding-top: 8px;
+}
+/* Default: ensure calendar shows all 7 days */
+.react-datepicker {
+  font-family: inherit;
+}
+
+/* @custom-variant dark (&:is(.dark *)); */
+/* Remove number input arrows (Chrome, Safari, Edge) */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Remove number input arrows (Firefox) */
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+/* Minimalist sidebar scrollbar */
+[data-sidebar="content"]::-webkit-scrollbar {
+  width: 3px;
+}
+[data-sidebar="content"]::-webkit-scrollbar-track {
+  background: transparent;
+}
+[data-sidebar="content"]::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 9999px;
+}
+[data-sidebar="content"]::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+[data-sidebar="content"] {
+  scrollbar-width: thin;
+  scrollbar-color: #d1d5db transparent;
+}

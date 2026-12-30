@@ -1,0 +1,15 @@
+model ModuleRegistry {
+  id          String  @id @default(uuid()) @db.Uuid
+  code        String  @unique @db.VarChar(100)
+  name        String  @unique @db.VarChar(255)
+  isActive    Boolean @default(true)
+  description String?
+
+  canRead  Boolean @default(false)
+  canWrite Boolean @default(false)
+  // canUpdate       Boolean          @default(false)
+  // canDelete       Boolean          @default(false)
+  // canApprove      Boolean          @default(false)
+
+  // @@map("module_registry")
+}

@@ -1,0 +1,67 @@
+enum VisaPenaltyType {
+  RV // First issuance — deadline is the Landing Endorsement expiry (arrival + 30 days)
+  RRV // Renewal of RV — deadline is the current RV expiry date
+  BALANCE_PERIOD // Balance period restamping — deadline is the 6-month RV's expiry date
+}
+
+enum VisaPenaltyStatus {
+  ACTIVE
+  WAIVED
+  CHARGED
+}
+
+// Why the engine thinks the delay was not the division's fault. Only a
+// suggestion — the penalty stays ACTIVE until someone waives it.
+enum VisaPenaltyWaiverReason {
+  VISA_TEAM_DELAY // Passport reached Visa Team before expiry, DIE submission was late
+}
+
+model VisaPenalty {
+  id String @id @default(uuid()) @db.Uuid
+
+  visaImmigrationId String
+  visaImmigration   EmployeeVisaImmigration @relation(fields: [visaImmigrationId], references: [id], onDelete: Cascade)
+
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  penaltyType VisaPenaltyType
+  status      VisaPenaltyStatus @default(ACTIVE)
+
+  // Snapshot of the dates the penalty was calculated from. Each type keeps
+  // only its own inputs: RV uses arrivalDate (deadline = arrival + 30 days),
+  // RRV uses visaExpiryDate (the RV being renewed), BALANCE_PERIOD uses
+  // visaExpiryDate (the 6-month RV). The other stays null. For
+  // BALANCE_PERIOD the two passport dates are the balance-period ones.
+  arrivalDate                 DateTime?
+  passportAcknowledgementDate DateTime?
+  // Empty while the penalty is only from the passport submission; set once
+  // the DIE submission date is saved
+  passportDieSubmissionDate   DateTime?
+  visaExpiryDate              DateTime?
+
+  overdueDays   Int
+  penaltyAmount Float // Always USD (Gazette 2337/10)
+
+  // Set when someone edits the amount by hand; the engine then stops overwriting it
+  isAmountOverridden Boolean @default(false)
+
+  suggestedWaiverReason VisaPenaltyWaiverReason?
+  remarks               String?
+
+  waivedBy     String?   @db.Uuid
+  waivedByUser User?     @relation("VisaPenaltyWaivedBy", fields: [waivedBy], references: [id], onDelete: SetNull)
+  waivedAt     DateTime?
+
+  isBilled Boolean   @default(false)
+  billedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // One RRV / BALANCE_PERIOD penalty per visa cycle. RV rows have a null expiry, so the
+  // engine finds a person's single RV penalty by visaImmigrationId + type.
+  @@unique([visaImmigrationId, penaltyType, visaExpiryDate])
+  @@index([employeeId])
+  @@index([status, isBilled])
+}

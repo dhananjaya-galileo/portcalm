@@ -1,0 +1,267 @@
+/**
+ * ============================
+ * ENUMS
+ * ============================
+ */
+
+enum WorkOrderStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum WorkOrderType {
+  LE
+  HCU
+  RV
+  BRV
+  ADHOC
+}
+
+enum PettyCashStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  ISSUED
+  SETTLED
+  OVERDUE
+}
+
+enum LedgerTransactionType {
+  CREDIT_TOPUP
+  DEBIT_ISSUE
+  SETTLEMENT
+  ADJUSTMENT
+}
+
+enum ReceiptType {
+  RECEIPT
+  ACKNOWLEDGEMENT
+  OTHER
+}
+
+enum ApprovalRole {
+  VISA_TEAM
+  SENIOR_MANAGER_HR
+  FINANCE
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ApprovalTransactionAction {
+  APPROVED
+  REJECTED
+}
+
+enum FxRateType {
+  GENERAL
+  HCU
+}
+
+enum PettyCashRemarkType {
+  REOPENED_BEFORE_GENERATION // re-opened -> petty cash re-calculation not needed
+  REOPENED_BEFORE_ISSUANCE   // re-opened -> petty cash re-calculation needed
+  EXCLUDED_BEFORE_GENERATION // not yet generated -> excluded from the petty cash calculation
+  EXCLUDED_BEFORE_ISSUANCE   // not yet issued -> petty cash re-calculation needed
+  PENDING_SETTLEMENT_RETURN  // already issued -> amount must be returned at settlement
+}
+
+
+/**
+ * ============================
+ * FX RATE (Finance uploads daily)
+ * ============================
+ */
+
+model FxRate {
+  id           String     @id @default(uuid()) @db.Uuid
+  date         DateTime
+  type         FxRateType @default(GENERAL)
+  fromCurrency String     @default("USD")
+  toCurrency   String     @default("LKR")
+
+  rate    Decimal @db.Decimal(12, 4)
+  fileKey String?
+
+  uploadedBy  String
+  uploadedAt  DateTime    @default(now())
+  locked      Boolean     @default(true)
+  hcuBatches  HcuBatch[]
+  rvBatches   RvBatch[]
+  leBatches   LeBatch[]
+  pettyCashes PettyCash[]
+
+  @@unique([date, type])
+  @@index([date])
+}
+
+model PettyCash {
+  id String @id @default(uuid())
+
+  pettyCashRefNo String @unique
+
+  workOrderType WorkOrderType
+  amountUsd     Decimal       @default(0.00) @db.Decimal(12, 2)
+  amountLkr     Decimal       @db.Decimal(14, 2)
+
+  fxRateId String? @db.Uuid
+  fxRate   FxRate? @relation(fields: [fxRateId], references: [id])
+
+  status PettyCashStatus @default(PENDING)
+
+  // Issue & Settlement
+  issuedBy      String?
+  issuedAt      DateTime?
+  receivedBy    String?
+  paymentMethod String?   @default("Cash")
+
+  settledAt      DateTime?
+  varianceAmount Decimal?  @db.Decimal(14, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  receipts             PettyCashReceipt[]
+  ledgerEntries        Ledger[]
+  approvals            PettyCashApproval[]
+  approvalTransactions PettyCashApprovalTransaction[]
+
+  rvBatch  RvBatch?
+  hcuBatch HcuBatch?
+  leBatch  LeBatch?
+
+  @@index([status])
+}
+
+model PettyCashApproval {
+  id String @id @default(uuid())
+
+  pettyCashId String
+  pettyCash   PettyCash @relation(fields: [pettyCashId], references: [id], onDelete: Cascade)
+
+  level Int
+  role  ApprovalRole
+
+  status ApprovalStatus @default(PENDING)
+
+  approvedBy String?
+  approvedAt DateTime?
+
+  rejectedBy String?
+  rejectedAt DateTime?
+
+  remarks String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([pettyCashId, level])
+  @@index([pettyCashId])
+}
+
+model PettyCashApprovalTransaction {
+  id String @id @default(uuid())
+
+  pettyCashId String
+  pettyCash   PettyCash @relation(fields: [pettyCashId], references: [id], onDelete: Cascade)
+
+  level   Int
+  role    ApprovalRole
+  action  ApprovalTransactionAction
+
+  actedBy String
+  actedAt DateTime @default(now())
+
+  remarks String?
+
+  @@index([pettyCashId])
+}
+
+/**
+ * ============================
+ * PETTY CASH RECEIPTS
+ * ============================
+ */
+
+model PettyCashReceipt {
+  id String @id @default(uuid())
+
+  trustReceiptNo String @unique
+
+  pettyCashId String
+  pettyCash   PettyCash @relation(fields: [pettyCashId], references: [id], onDelete: Cascade)
+
+  receiptType ReceiptType
+
+  filePath   String
+  uploadedBy String
+  uploadedAt DateTime @default(now())
+
+  remarks String?
+
+  @@index([pettyCashId])
+}
+
+/**
+ * ============================
+ * LEDGER (Accounting Grade)
+ * ============================
+ */
+
+model Ledger {
+  id String @id @default(uuid())
+
+  transactionType LedgerTransactionType
+
+  workOrderId String?
+
+  pettyCashId String?
+  pettyCash   PettyCash? @relation(fields: [pettyCashId], references: [id])
+
+  fxRateId String?
+
+  usdAmount Decimal? @db.Decimal(12, 2)
+  lkrAmount Decimal  @db.Decimal(14, 2)
+
+  debit  Decimal @default(0) @db.Decimal(14, 2)
+  credit Decimal @default(0) @db.Decimal(14, 2)
+
+  runningBalance Decimal @db.Decimal(14, 2)
+
+  remarks String?
+
+  createdBy String
+  createdAt DateTime @default(now())
+
+  @@index([transactionType])
+  @@index([workOrderId])
+  @@index([pettyCashId])
+  @@index([createdAt])
+}
+
+/**
+ * ============================
+ * AUDIT LOG (System-Wide)
+ * ============================
+ */
+
+model AuditLog {
+  id String @id @default(uuid())
+
+  entity   String
+  entityId String
+  action   String
+  actor    String
+
+  metadata Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+}

@@ -1,0 +1,22 @@
+// =======================
+// HR Data Analyst — saved custom report configurations
+// =======================
+//
+// A report the analyst built in the Custom Report Builder: which dataset,
+// columns, filters, grouping and sort. Only the configuration is stored —
+// every run reads live data. Private to the user who saved it.
+
+model SavedCustomReport {
+  id      String @id @default(uuid()) @db.Uuid
+  userId  String @db.Uuid
+  name    String @db.VarChar(120)
+  // "WORK_ITEMS" | "EMPLOYEES" — checked against the report catalog in the service.
+  dataset String @db.VarChar(32)
+  config  Json
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, name])
+  @@index([userId])
+}

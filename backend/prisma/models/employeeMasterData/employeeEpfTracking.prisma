@@ -1,0 +1,37 @@
+// =======================
+// EPF / ETF tracking (HRBP dashboard)
+// =======================
+//
+// Three independent items an HRBP marks per employee: EPF form submitted,
+// EPF registered, B Card updated. The employee number is the EPF number, so
+// no member number is stored here.
+//
+// A row exists only once someone marks an item. Employees who joined before
+// the EPF tracking go-live date (SystemConfig) are not tracked at all, so
+// there is no backfill. Un-marking clears the item's date / user; every mark
+// and un-mark is also written to the audit log.
+//
+// Ticket 370 (EPF form generation) should extend this model rather than
+// creating a second EPF table.
+
+model EmployeeEpfTracking {
+  id         String @id @default(uuid()) @db.Uuid
+  employeeId String @unique
+
+  isFormSubmitted Boolean   @default(false)
+  formSubmittedAt DateTime?
+  formSubmittedBy String?   @db.Uuid
+
+  isRegistered Boolean   @default(false)
+  registeredAt DateTime?
+  registeredBy String?   @db.Uuid
+
+  isBCardUpdated Boolean   @default(false)
+  bCardUpdatedAt DateTime?
+  bCardUpdatedBy String?   @db.Uuid
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}

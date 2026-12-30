@@ -1,0 +1,194 @@
+model Workflow {
+  id       String           @id @default(uuid())
+  code     String           @unique
+  name     String
+  isActive Boolean          @default(true)
+  steps    WorkflowStep[]
+  forms    OnboardingForm[]
+}
+
+model WorkflowStep {
+  id             String  @id @default(uuid())
+  workflowId     String
+  stepOrder      Int
+  role           String
+  conditionField String?
+  conditionValue String?
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@unique([workflowId, stepOrder]) // Ensures unique step order per workflow
+}
+
+// Define enums first
+enum CandidateType {
+  LOCAL
+  EXPAT
+}
+
+enum ApplicantType {
+  MAIN_APPLICANT
+  DEPENDANT
+}
+
+enum OnboardingStatus {
+  PENDING
+  IN_PROGRESS
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+// Then the model
+model OnboardingForm {
+  id               String           @id @unique @default(uuid())
+  candidateName    String
+  candidateType    CandidateType
+  applicantType    ApplicantType    @default(MAIN_APPLICANT)
+  workflowId       String
+  currentStepOrder Int
+  createdBy        String           @db.Uuid
+  status           OnboardingStatus @default(PENDING)
+
+  // Rejoin fields
+  isRejoin                Boolean @default(false)
+  isHrbpRequired          Boolean @default(false)
+  previousSubdivisionCode String?
+  linkedEmployeeId        String?
+
+  // Rehire compliance fields
+  isRehireRestricted    Boolean @default(false)
+  divisionHeadStepOrder Int?
+  reopenCount           Int     @default(0)
+  isPermanentlyRejected Boolean @default(false)
+
+  user         User                  @relation("CandidateFormUploadByUserRelation", fields: [createdBy], references: [id])
+  workflow     Workflow              @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  transactions ApprovalTransaction[]
+  employee     Employee?             @relation(fields: [linkedEmployeeId], references: [id], onDelete: SetNull)
+  cancelOrWithdrawRequests CandidateCancelOrWithdrawRequest[]
+
+  @@index([createdBy, id])
+  @@index([isRejoin, status])
+  @@index([isRehireRestricted, status])
+}
+
+enum RehireExemptionType {
+  TWELVE_MONTH_RESTRICTION
+  BLACKLIST
+}
+
+enum RehireExemptionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model RehireExemptionRequest {
+  id            String                @id @default(uuid())
+  employeeId    String
+  employee      Employee              @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  exemptionType RehireExemptionType
+  reason        String
+  requestedBy   String                @db.Uuid
+  status        RehireExemptionStatus @default(PENDING)
+
+  // Dynamic approval chain — driven by RehireExemptionApprovalStep, a
+  // Super-Admin-configurable step list (mirrors BillingApprovalFlowStep's
+  // design: order + label + allowedRoles[], fully editable at runtime, no
+  // schema change or redeploy required to change roles/stages/order).
+  currentStepOrder Int?
+  transactions     RehireExemptionTransaction[]
+
+  consumedAt       DateTime?
+  consumedByFormId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+  @@index([status])
+}
+
+/** Super-Admin-configurable approval chain for rehire exemption requests. */
+model RehireExemptionApprovalStep {
+  id           String   @id @default(uuid())
+  order        Int      @unique
+  label        String
+  allowedRoles String[]
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model RehireExemptionTransaction {
+  id        String                 @id @default(uuid())
+  requestId String
+  request   RehireExemptionRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  stepOrder Int
+  role      String
+  action    ApprovalAction
+  actedBy   String                 @db.Uuid
+  comment   String?
+  actedAt   DateTime               @default(now())
+
+  @@index([requestId])
+}
+
+enum ApprovalAction {
+  APPROVED
+  REJECTED
+  RETURNED
+  CANCELLED
+  PENDING
+  RESUBMITTED
+}
+
+enum CancelOrWithdrawType {
+  CANCEL
+  WITHDRAW
+}
+
+enum CancelOrWithdrawRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/** Cancel/withdraw request raised by a division-scoped role (Division ER, HRBP,
+ *  HRBP Head) that needs Division Head sign-off before the OnboardingForm is
+ *  actually cancelled. Division Head (and all other CANCEL_WITHDRAW_ROLES)
+ *  cancel directly without going through this table. */
+model CandidateCancelOrWithdrawRequest {
+  id          String                        @id @default(uuid())
+  formId      String
+  type        CancelOrWithdrawType
+  reason      String
+  status      CancelOrWithdrawRequestStatus @default(PENDING)
+  requestedBy String                        @db.Uuid
+  decidedBy   String?                       @db.Uuid
+  comment     String?
+  createdAt   DateTime                      @default(now())
+  decidedAt   DateTime?
+
+  form            OnboardingForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+  requestedByUser User           @relation("CancelOrWithdrawRequestedByUserRelation", fields: [requestedBy], references: [id])
+  decidedByUser   User?          @relation("CancelOrWithdrawDecidedByUserRelation", fields: [decidedBy], references: [id])
+
+  @@index([formId, status])
+}
+
+model ApprovalTransaction {
+  id        String         @id @default(uuid())
+  formId    String
+  stepOrder Int
+  role      String
+  action    ApprovalAction
+  actedBy   String         @db.Uuid
+  comment   String?
+  actedAt   DateTime       @default(now())
+
+  user User @relation("ActedByUserRelation", fields: [actedBy], references: [id])
+
+  form OnboardingForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+}

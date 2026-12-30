@@ -1,0 +1,35 @@
+model VisaCancellationBatch {
+  id                String   @id @default(uuid())
+  batchNumber       String   @unique // e.g. PCBPO/CANCELLATION/BATCH/020-3
+  status            VisaBatchStatus @default(PENDING)
+  
+  documentFileKey   String?  // Generated request letter
+  documentPdfFileKey String? // Generated request letter (PDF)
+  signedDocumentFileKey String? // Signed by GM
+  
+  gmApprovedAt      DateTime?
+  gmApprovedById    String?
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  employees         VisaCancellationBatchEmployee[]
+}
+
+model VisaCancellationBatchEmployee {
+  id                String   @id @default(uuid())
+  batchId           String
+  discontinuationId String   @unique 
+  
+  batch             VisaCancellationBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  discontinuation   EmployeeDiscontinuation @relation(fields: [discontinuationId], references: [id])
+
+  @@index([batchId])
+  @@index([discontinuationId])
+}
+
+enum VisaBatchStatus {
+  PENDING
+  APPROVED
+  COMPLETED
+}

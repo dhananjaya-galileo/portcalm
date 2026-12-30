@@ -1,0 +1,58 @@
+model EmployeeResignation {
+  id              String   @id @default(uuid())
+  employeeId      String
+  
+  reason          String
+  proposedLwd     DateTime
+  
+  // Confirmed by Supervisor
+  confirmedLwd    DateTime?
+  effectiveDate   DateTime? // Effective resignation date
+  
+  status          ResignationStatus @default(PENDING_DIVISION_ER)
+  
+  // Approval tracking
+  divisionErReviewerId String?
+  divisionErReviewedAt DateTime?
+  
+  supervisorId         String?
+  supervisorApprovedAt DateTime?
+  supervisorComment    String?
+  
+  divisionHeadId       String?
+  divisionHeadApprovedAt DateTime?
+  divisionHeadComment    String?
+
+  resignationFileKey   String?
+  resignationFileName  String?
+
+  // Cancel / Withdraw
+  cancelWithdrawType            CancelWithdrawType?
+  cancelWithdrawStatus           CancelWithdrawStatus @default(NONE)
+  cancelWithdrawReason           String?
+  cancelWithdrawRequestedById    String?   @db.Uuid
+  cancelWithdrawRequestedBy      User?     @relation("ResignationCancelWithdrawRequestedBy", fields: [cancelWithdrawRequestedById], references: [id])
+  cancelWithdrawRequestedAt      DateTime?
+  cancelWithdrawDecisionById     String?   @db.Uuid
+  cancelWithdrawDecisionBy       User?     @relation("ResignationCancelWithdrawDecisionBy", fields: [cancelWithdrawDecisionById], references: [id])
+  cancelWithdrawDecisionAt       DateTime?
+  cancelWithdrawDecisionComment  String?
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  employee        Employee          @relation(fields: [employeeId], references: [id])
+  discontinuation EmployeeDiscontinuation?
+
+  @@index([employeeId])
+  @@index([status])
+}
+
+enum ResignationStatus {
+  PENDING_DIVISION_ER
+  PENDING_SUPERVISOR_APPROVAL
+  PENDING_DIVISION_HEAD_APPROVAL
+  APPROVED
+  REJECTED
+  CANCELLED
+}

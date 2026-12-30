@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "PayrollAttendance" ADD COLUMN     "noPayArrears" DOUBLE PRECISION NOT NULL DEFAULT 0,
+ADD COLUMN     "salaryAdjustmentArrears" DOUBLE PRECISION NOT NULL DEFAULT 0;

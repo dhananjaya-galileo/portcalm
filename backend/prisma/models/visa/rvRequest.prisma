@@ -1,0 +1,54 @@
+enum RvRequestBatchType {
+  EMPLOYEE
+  DEPENDANT
+}
+
+enum RvRequestBatchPurpose {
+  ONBOARDING
+  RENEWAL
+}
+
+model RvRequestBatch {
+  id String @id @default(uuid()) @db.Uuid
+
+  rvBatchId String  @db.Uuid
+  rvBatch   RvBatch @relation(fields: [rvBatchId], references: [id])
+
+  subdivisionId String?      @db.Uuid
+  subdivision   SubDivisions? @relation("SubDivisionRvRequestBatches", fields: [subdivisionId], references: [id])
+
+  requestNo String @unique
+
+  batchType RvRequestBatchType    @default(EMPLOYEE)
+  purpose   RvRequestBatchPurpose @default(ONBOARDING)
+
+  status     String  @default("OPEN")
+  isApproved Boolean @default(false)
+
+  documentKeys String[] @default([])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items RvRequestItem[]
+}
+
+model RvRequestItem {
+  id String @id @default(uuid()) @db.Uuid
+
+  rvRequestBatchId String         @db.Uuid
+  rvRequestBatch   RvRequestBatch @relation(fields: [rvRequestBatchId], references: [id])
+
+  rvBatchItemId String      @db.Uuid
+  rvBatchItem   RvBatchItem @relation(fields: [rvBatchItemId], references: [id])
+
+  candidateId String?
+  candidate   Candidate? @relation(fields: [candidateId], references: [id])
+
+  employeeId String?
+  employee   Employee? @relation(fields: [employeeId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@unique([rvBatchItemId])
+}

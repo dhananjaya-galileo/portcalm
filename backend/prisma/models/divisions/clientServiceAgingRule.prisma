@@ -1,0 +1,23 @@
+// =======================
+// Client Service — configurable aging thresholds
+// =======================
+//
+// A Client Service Head / Team user's own alert rule: when items in
+// `reportKey` (and `stageKey`, or any stage when "ANY") have been waiting at
+// least `thresholdDays`, the daily aging-alert job notifies that user.
+
+model ClientServiceAgingRule {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @db.Uuid
+  reportKey     String    @db.VarChar(64)
+  stageKey      String    @default("ANY") @db.VarChar(64)
+  thresholdDays Int
+  isActive      Boolean   @default(true)
+  lastAlertedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, reportKey, stageKey])
+  @@index([isActive])
+}

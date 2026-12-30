@@ -1,0 +1,99 @@
+// ===========================================================================
+// ADHOC PERFORMANCE REVIEW — Separate model from PerformanceReview
+// Used exclusively for salary adjustment / promotion recommendations
+// initiated by Supervisor outside of regular probation/contract cycles.
+// ===========================================================================
+
+enum AdhocReviewStatus {
+  DRAFT
+  PENDING_EMPLOYEE_ACKNOWLEDGEMENT
+  PENDING_DIVISION_APPROVAL
+  CORRECTION_REQUIRED
+  PENDING_EMPLOYEE_FINAL_SIGN_OFF
+  PENDING_DIVISION_FINAL_APPROVAL
+  APPROVED_BY_DIVISION
+  REJECTED
+  CANCELLED
+}
+
+enum CancelWithdrawType {
+  CANCEL
+  WITHDRAW
+}
+
+enum CancelWithdrawStatus {
+  NONE
+  PENDING_APPROVAL
+}
+
+model AdhocReview {
+  id            String   @id @default(uuid())
+
+  supervisorId  String
+  employeeId    String
+
+  rating        Int
+  remarks       String?
+  evaluationData Json?
+  reviewPeriod  String
+
+  status        AdhocReviewStatus @default(DRAFT)
+
+  // Adhoc-specific: promotion / salary
+  isPromotionRecommended        Boolean @default(false)
+  isSalaryAdjustmentRecommended Boolean @default(false)
+  salaryIncrementAmount         Float?
+  recommendedDesignationId      String?
+  recommendedDesignation        Designation? @relation(fields: [recommendedDesignationId], references: [id])
+  effectiveDate                 DateTime?
+
+  // Division Head (first approval)
+  isDivisionApproved              Boolean  @default(false)
+  divisionApprovedAt              DateTime?
+  divisionComment                 String?
+  isDivisionRequestedCorrections  Boolean  @default(false)
+  divisionRequestedCorrectionsAt  DateTime?
+  correctionDetails               String?
+
+  // Employee acknowledgement (initial)
+  isEmployeeAcknowledged   Boolean  @default(false)
+  employeeAcknowledgedAt   DateTime?
+  employeeComment          String?
+  isOneOnOneDiscussion     Boolean  @default(false)
+
+  // Employee final sign-off (after correction cycle)
+  isEmployeeFinalSignOff   Boolean  @default(false)
+  employeeFinalSignOffAt   DateTime?
+  employeeFinalComment     String?
+
+  // Division Head final approval
+  isDivisionFinalApproved    Boolean  @default(false)
+  divisionFinalApprovedAt    DateTime?
+  divisionFinalComment       String?
+
+  // HR forwarding
+  isForwardedToHROps     Boolean  @default(false)
+  forwardedToHROpsAt     DateTime?
+
+  // Cancel / Withdraw
+  cancelWithdrawType            CancelWithdrawType?
+  cancelWithdrawStatus           CancelWithdrawStatus @default(NONE)
+  cancelWithdrawReason           String?
+  cancelWithdrawRequestedById    String?   @db.Uuid
+  cancelWithdrawRequestedBy      User?     @relation("AdhocReviewCancelWithdrawRequestedBy", fields: [cancelWithdrawRequestedById], references: [id])
+  cancelWithdrawRequestedAt      DateTime?
+  cancelWithdrawDecisionById     String?   @db.Uuid
+  cancelWithdrawDecisionBy       User?     @relation("AdhocReviewCancelWithdrawDecisionBy", fields: [cancelWithdrawDecisionById], references: [id])
+  cancelWithdrawDecisionAt       DateTime?
+  cancelWithdrawDecisionComment  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  supervisor Employee @relation("AdhocReviewSupervisor", fields: [supervisorId], references: [id])
+  employee   Employee @relation("AdhocReviewEmployee",   fields: [employeeId],   references: [id])
+
+  @@index([employeeId])
+  @@index([supervisorId])
+  @@index([status])
+}

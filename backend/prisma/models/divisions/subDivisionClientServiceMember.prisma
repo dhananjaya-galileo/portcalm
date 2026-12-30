@@ -1,0 +1,22 @@
+// =======================
+// Client Service Team members per sub-division
+// =======================
+//
+// A sub-division has one Client Service Head (SubDivisions.clientServiceHeadId)
+// and any number of Client Service Team members (this table).
+// SubDivisions.clientServiceTeamId is the older single-member field: it is
+// still honoured for scope, and moved into this table the next time the
+// sub-division's assignments are saved.
+
+model SubDivisionClientServiceMember {
+  id            String   @id @default(uuid()) @db.Uuid
+  subDivisionId String   @db.Uuid
+  userId        String   @db.Uuid
+  createdAt     DateTime @default(now())
+
+  subDivision SubDivisions @relation("SubDivisionClientServiceMembers", fields: [subDivisionId], references: [id], onDelete: Cascade)
+  user        User         @relation("UserClientServiceTeamMemberships", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([subDivisionId, userId])
+  @@index([userId])
+}

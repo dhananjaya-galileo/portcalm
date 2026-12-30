@@ -1,0 +1,110 @@
+enum ArrivalStatus {
+  PENDING
+  ARRIVED
+  ARRIVAL_NOT_CONFIRMED
+}
+
+enum ArrivalLetterStatus {
+  PENDING_APPROVAL
+  APPROVED
+  SENT
+  SUPERSEDED
+  CANCELLED
+}
+
+enum ArrivalApplicantType {
+  CANDIDATE
+  EMPLOYEE
+  DEPENDANT
+}
+
+model ArrivalLetter {
+  id             String              @id @default(uuid()) @db.Uuid
+  letterNo       String?
+  arrivalDate    DateTime
+  generatedDate  DateTime            @default(now())
+  version        Int                 @default(1)
+  status         ArrivalLetterStatus @default(PENDING_APPROVAL)
+  isUrgent       Boolean             @default(false)
+  pdfKey         String?
+  approvedBy     String?
+  approvedByName String?
+  approvedAt     DateTime?
+  sentAt         DateTime?
+  sentTo         String[]            @default([])
+  sentCc         String[]            @default([])
+  sentBy         String?
+  supersededById String?             @db.Uuid
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  entries   ArrivalLetterEntry[]
+  auditLogs ArrivalLetterAuditLog[]
+
+  @@index([arrivalDate])
+  @@index([status])
+}
+
+model ArrivalLetterEntry {
+  id                         String               @id @default(uuid()) @db.Uuid
+  arrivalLetterId            String               @db.Uuid
+  applicantType              ArrivalApplicantType
+  candidateId                String?
+  employeeId                 String?
+  dependantVisaImmigrationId String?
+
+  fullName       String
+  passportNumber String
+  nationality    String
+  designation    String
+  flightNumber   String?
+  arrivalTime    String?
+  arrivalDate    DateTime
+
+  createdAt DateTime @default(now())
+
+  arrivalLetter            ArrivalLetter            @relation(fields: [arrivalLetterId], references: [id], onDelete: Cascade)
+  candidate                Candidate?               @relation(fields: [candidateId], references: [id], onDelete: SetNull)
+  employee                 Employee?                @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  dependantVisaImmigration EmployeeVisaImmigration? @relation(fields: [dependantVisaImmigrationId], references: [id], onDelete: SetNull)
+
+  @@index([arrivalLetterId])
+  @@index([candidateId])
+  @@index([employeeId])
+  @@index([dependantVisaImmigrationId])
+}
+
+model ArrivalLetterSetting {
+  id                    String   @id @default(uuid()) @db.Uuid
+  dieRecipientEmails    String[] @default(["controller@immigration.gov.lk", "dcports@immigration.gov.lk", "aoports@immigration.gov.lk", "hoports@immigration.gov.lk"])
+  internalCcEmails      String[] @default([])
+  dailyCutoffTime       String   @default("17:00")
+  leadDaysForGeneration Int      @default(3)
+  leExpiringWarningDays Int      @default(7)
+  letterAddress         String   @default("The Controller General\nDepartment of Immigration and Emigration\nSuhurupaya,\nBattaramulla.")
+  signatoryName         String   @default("Yudesh Gunaratne")
+  signatoryTitle        String   @default("General Manager - Operations")
+  signatoryPhone        String   @default("077-1939733")
+  hrHotline             String   @default("077-0727152")
+  visaOpsContact        String   @default("Mr. Gehan Wijesinghe, Assistant Manager - Visa Operations, at 077-0666856")
+  ccLine                String   @default("Chief Immigration Officer, Bandaranaike International Airport, Katunayake.")
+  approverRoleId        String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model ArrivalLetterAuditLog {
+  id              String   @id @default(uuid()) @db.Uuid
+  arrivalLetterId String   @db.Uuid
+  action          String
+  actorId         String?
+  actorName       String?
+  actorRole       String?
+  details         Json?
+  createdAt       DateTime @default(now())
+
+  arrivalLetter ArrivalLetter @relation(fields: [arrivalLetterId], references: [id], onDelete: Cascade)
+
+  @@index([arrivalLetterId])
+}
+

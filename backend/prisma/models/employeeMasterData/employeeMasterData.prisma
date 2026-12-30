@@ -1,0 +1,759 @@
+enum EmploymentStatus {
+  PROBATION
+  CONFIRMED
+  PIP
+  NOT_CONFIRMED
+  RESIGNED
+  TERMINATED
+  DISCONTINUED
+}
+
+// Balance period (SIS clearance) restamping: some nationalities first get a
+// 6-month RV and the balance period is stamped once DIE receives the SIS
+// clearance.
+enum BalancePeriodStatus {
+  NOT_REQUIRED
+  REQUIRED // Balance period still to be stamped
+  STAMPED // Balance period stamped for the current visa year
+}
+
+model Employee {
+  id String @id @default(uuid())
+
+  // Link to Candidate UUID (for shifting/migration)
+  candidateId String?    @unique
+  candidate   Candidate? @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  // Employee/HR Identifiers
+  employeeId String? @unique
+  employeeNo String?
+  hrNo       String?
+
+  // Position & Application Info
+  positionAppliedFor String
+  howDidYouHear      String?
+  employmentStatus   EmploymentStatus @default(PROBATION)
+
+  // Personal Information
+  fullName         String
+  nameWithInitials String
+  calledName       String
+
+  dateOfBirth  DateTime
+  placeOfBirth String
+
+  gender        Gender
+  maritalStatus MaritalStatus
+  religion      Religion?
+  otherReligion String?
+  nationality   String
+
+  // Identification
+  nicOrPassport String  @unique
+  isPassport    Boolean @default(false)
+  tinNumber     String? @unique
+
+  // Contact Information
+  contactNumber      String  @unique
+  email              String  @unique
+  permanentAddress   String
+  residentialAddress String
+  countryOfResidence String
+  province           String?
+
+  // Residency
+  isExpat               Boolean    @default(false)
+  entryType             EntryType?
+  activeCarder          Boolean?   @default(false)
+  reasonForInactive     String?
+  dateOfInactive        DateTime?
+
+  // Rehire compliance — blacklist
+  isBlacklisted   Boolean   @default(false)
+  blacklistReason String?
+  blacklistedAt   DateTime?
+  blacklistedBy   String?   @db.Uuid
+
+  groupDateOfJoin       DateTime?
+  divisionRepresentator String?
+  remark                String?
+  isSupervisor          Boolean    @default(false)
+
+  // Employment Details
+  divisionCode            String
+  subdivisionCode         String?
+  departmentId            String
+  designationId           String
+  grade                   String
+  employmentType          EmploymentType
+  commencementDate        DateTime
+  joiningDate             DateTime?
+  contractEndDate         DateTime
+  previousContractEndDate DateTime?
+  probationPeriod         String
+  shiftTime               String
+  workLocation            String
+  workEmail               String?
+
+  // Compensation & Payroll
+  basicSalary     String
+  epfEtfDeduction String?
+  otherAllowance  String?
+  currencyType    String  @default("USD")
+
+  // Bank Details
+  bankName          String?
+  bankAccountNumber String?
+  accountHolderName String?
+  bankBranch        String?
+  bankCode          String?
+  branchCode        String?
+  swiftCode         String?
+  oldAccountNumber  String?
+  oldBankCode       String?
+  oldBranchCode     String?
+
+  // Current Employment (for applicants)
+  currentCompanyName      String?
+  currentHeadOrSupervisor String?
+  currentEmploymentPeriod String?
+  currentTelephoneNumber  String?
+  currentPositionHeld     String?
+  currentSalaryDrawn      String?
+  currentReasonOfLeaving  String?
+
+  // Health Information
+  physicalDisability String
+  majorIllnesses     String
+
+  // Previous PCB Employment
+  pcbDateOfAppointment DateTime?
+  pcbPosition          String?
+  pcbDivision          String?
+
+  // Document Flags
+  policeClearanceCertificate Boolean?
+  nicOrPassportDoc           Boolean?
+
+  // join status
+  divisionErMarkJoined        Boolean   @default(false)
+  onBoardingReviewerConfirmed Boolean   @default(false)
+  inductionCompleted          Boolean   @default(false)
+  inductionDate               DateTime?
+  inductionBooked             Boolean   @default(false)
+  inductionBookedDate         DateTime?
+  inductionBookingNotes       String?
+
+  requestNumber String?
+
+  isLeVisaIssued        Boolean? @default(false)
+  isEntryVisaIssued     Boolean? @default(false)
+  isRvIssued            Boolean? @default(false)
+  hasPoeaApproval       Boolean? @default(false)
+  pcecReferenceNumber   String?
+  isPcecCleared         Boolean? @default(false)
+  isPassportHandOvered  Boolean? @default(false)
+  isPassportCollected   Boolean? @default(false)
+  isHcuCleared          Boolean? @default(false)
+  hcuAppointmentConfirm Boolean? @default(false)
+  hcuSlotNotAvailable   Boolean? @default(false)
+
+  // Flight Details
+  flightNumber       String?
+  departureDateTime  DateTime?
+  arrivalDateTime    DateTime?
+  departureLocation  String?
+  arrivalLocation    String?
+  arrivalTime        String?
+  arrivalStatus      ArrivalStatus? @default(PENDING)
+  arrivalConfirmedAt DateTime?
+  arrivalConfirmedBy String?
+  flightApprovalStatus  String?        @default("APPROVED")
+  flightRejectionReason String?
+  hrbpConfirmed         Boolean?       @default(false)
+  hrbpRejectionReason   String?
+
+  airMailNumber String?
+
+  isDeleted Boolean @default(false)
+
+  // Relations (Same as Candidate)
+  arrivalLetterEntries   ArrivalLetterEntry[]
+  visaImmigration        EmployeeVisaImmigration[]
+  healthCheckHistories   EmployeeHealthCheckHistory[]
+  changeRequests         EmployeeChangeRequest[]
+  emergencyContacts      EmployeeEmergencyContact[]
+  languageSkills         EmployeeLanguageSkill[]
+  computerSkills         EmployeeComputerSkill[]
+  previousEmployments    EmployeePreviousEmployment[]
+  educations             EmployeeEducation[]
+  personalReferences     EmployeePersonalReference[]
+  documents              EmployeeDocument[]
+  allowances             EmployeeAllowance[]
+  variablePays           EmployeeVariablePay[]
+  notifications          Notification[]
+  employeeConfirmations  EmployeeConfirmation[]
+  confirmationChangeLogs ConfirmationChangeLog[]
+  employeePips           EmployeePIP[]
+  supervisorPips         EmployeePIP[]                @relation("SupervisorPIP")
+  contractRenewals       EmployeeContractRenewal[]
+  subordinateMappings    SupervisorMapping[]
+  billingTransactions    BillingTransaction[]
+  allowanceLetters       ContractAllowanceLetter[]
+  rejoins                EmployeeRejoin[]
+  internalTransfers      EmployeeInternalTransfer[]
+  transferRequests       TransferRequest[]
+  rehireExemptionRequests RehireExemptionRequest[]
+  epfTracking             EmployeeEpfTracking?
+
+  // Performance & Exit Relations
+  supervisorReviews PerformanceReview[]       @relation("SupervisorReview")
+  employeeReviews   PerformanceReview[]       @relation("EmployeeReview")
+  discontinuations  EmployeeDiscontinuation[]
+  resignations      EmployeeResignation[]
+
+  // Adhoc Performance Reviews
+  adhocReviewsAsSupervisor AdhocReview[] @relation("AdhocReviewSupervisor")
+  adhocReviewsAsEmployee   AdhocReview[] @relation("AdhocReviewEmployee")
+
+  department  Department  @relation(fields: [departmentId], references: [id])
+  designation Designation @relation(fields: [designationId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  pcecRequestItem      PcecRequestItem[]
+  dieRequestCandidate  DieRequestCandidate[]
+  leBatchItems         LeBatchItem[]
+  rvBatchItems         RvBatchItem[]
+  visaPenalties        VisaPenalty[]
+  rvRequestItems       RvRequestItem[]
+  HcuBatchItem         HcuBatchItem[]
+  // Payroll Relations
+  payrolls             Payroll[]
+  attendances          PayrollAttendance[]
+  payrollConfirmations PayrollConfirmation[]
+  payrollExceptions    PayrollException[]
+  employeeEvents       EmployeeEvent[]
+
+  // inside Employee model — add to the relations block
+  officialLetterRequests    OfficialLetterRequest[]
+  behavioralIssues          BehavioralIssue[]       @relation("EmployeeBehavioralIssue")
+  initiatedBehavioralIssues BehavioralIssue[]       @relation("InitiatorBehavioralIssue")
+  linkedOnboardingForms     OnboardingForm[]
+  unauthorizedAbsenceCases  UnauthorizedAbsenceCase[] @relation("EmployeeUnauthorizedAbsence")
+  initiatedAbsenceCases     UnauthorizedAbsenceCase[] @relation("InitiatorUnauthorizedAbsence")
+  leHistory                 EmployeeLeHistory[]
+  inductionRequests         InductionRequest[]
+
+  @@index([employeeId])
+  @@index([email])
+  @@index([nicOrPassport])
+  @@index([divisionCode, subdivisionCode])
+  @@index([divisionCode])
+  @@index([subdivisionCode])
+  @@index([isDeleted])
+  @@index([isBlacklisted])
+}
+
+model EmployeeAllowance {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  allowanceType String
+  amount        String
+  currencyType  String @default("USD")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+model EmployeeVariablePay {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  variableType VariablePayType
+  amount       String
+  currencyType String          @default("USD")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+model EmployeeVisaImmigration {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  relationWithCandidate RelationWithCandidate?
+  departureCountry      String?
+  // Embassy chosen for the DIE Request Letter (PP-1373); null = use the country default
+  embassyId             String?
+  embassy               Embassy? @relation(fields: [embassyId], references: [id], onDelete: SetNull)
+  employmentVisaReferences Json?
+
+  gender      Gender?
+  dateOfBirth DateTime?
+
+  passportNumber      String    @unique
+  passportPlaceIssued String
+  passportDateIssued  DateTime
+  passportDateExpiry  DateTime
+  passportNationality String
+  passportFullName    String
+  passportComments    String?
+  naturalizationDate  DateTime?
+  naturalizationPlace String?
+  formerNationality   String?
+  applicantHeight     Int?
+  identificationMarks String?
+
+  landingEndorsementType         LandingEndorsementType?
+  landingEndorsementIssuedDate   DateTime?
+  landingEndorsementReissuedDate DateTime?
+
+  entryVisaIssuedDate   DateTime?
+  entryVisaReissuedDate DateTime?
+
+  poeaClearanceDate     DateTime?
+  arrivalDateToSriLanka DateTime?
+
+  // Flight Details
+  flightNumber       String?
+  departureDateTime  DateTime?
+  arrivalDateTime    DateTime?
+  departureLocation  String?
+  arrivalLocation    String?
+  arrivalTime        String?
+  arrivalStatus      ArrivalStatus? @default(PENDING)
+  arrivalConfirmedAt DateTime?
+  arrivalConfirmedBy String?
+  flightApprovalStatus  String?        @default("APPROVED")
+  flightRejectionReason String?
+  hrbpConfirmed         Boolean?       @default(false)
+  hrbpRejectionReason   String?
+
+  healthCheckAppointment     DateTime?
+  healthCheckAppointmentTime String?
+  hcuBookedAppointmentTime   String?
+  healthCheckResultStatus    HealthCheckStatus?
+  healthCheckPassedDate      DateTime?
+  hcuSlotNotAvailable        Boolean?           @default(false)
+
+  residenceVisaApplicationType ResidenceVisaApplicationType?
+  residenceVisaIssuedDate      DateTime?
+  residenceVisaPaymentDate     DateTime?
+  residenceVisaValidityPeriod  String?
+  residenceVisaExpiryDate      DateTime?
+  residenceVisaNumber          String?                       @unique
+
+  // Penalty engine input for the current RV cycle (cleared on RV extension)
+  passportDieSubmissionDate DateTime?
+
+  // Balance period restamping for the current visa year
+  balancePeriodStatus                 BalancePeriodStatus @default(NOT_REQUIRED)
+  balancePeriodPassportSubmissionDate DateTime?
+  // Penalty engine input for the balance period (deadline = the 6-month RV expiry)
+  balancePeriodDieSubmissionDate      DateTime?
+
+  // Visa & Processing Status Flags
+  requestNumber         String?
+  isLeVisaIssued        Boolean? @default(false)
+  isEntryVisaIssued     Boolean? @default(false)
+  isRvIssued            Boolean? @default(false)
+  hasPoeaApproval       Boolean? @default(false)
+  pcecReferenceNumber   String?
+  isPcecCleared         Boolean? @default(false)
+  isPassportHandOvered  Boolean? @default(false)
+  isPassportCollected   Boolean? @default(false)
+  isHcuCleared          Boolean? @default(false)
+  hcuAppointmentConfirm Boolean? @default(false)
+
+  previousPassports      EmployeePreviousPassport[]
+  previousResidenceVisas EmployeePreviousResidenceVisa[]
+  documents              EmployeeDocument[]
+  restampRequests        EmployeeRestampRequest[]
+  healthCheckHistories   EmployeeHealthCheckHistory[]
+  leHistories            EmployeeLeHistory[]
+  visaPenalties          VisaPenalty[]
+  arrivalLetterEntries   ArrivalLetterEntry[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([balancePeriodStatus])
+}
+
+model EmployeeHealthCheckHistory {
+  id String @id @default(uuid())
+
+  employeeId String
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  visaImmigrationId String?
+  visaImmigration EmployeeVisaImmigration? @relation(fields: [visaImmigrationId], references: [id], onDelete: SetNull)
+
+  reportDocumentId String?
+  reportDocument EmployeeDocument? @relation(fields: [reportDocumentId], references: [id], onDelete: SetNull)
+
+  // Snapshot of Health Check
+  healthCheckAppointment     DateTime?
+  healthCheckAppointmentTime String?
+  healthCheckPassedDate      DateTime?
+  healthCheckResultStatus    HealthCheckStatus?
+
+  isInitial Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model EmployeePreviousPassport {
+  id                String                  @id @default(uuid())
+  visaImmigrationId String
+  visaImmigration   EmployeeVisaImmigration @relation(fields: [visaImmigrationId], references: [id], onDelete: Cascade)
+
+  passportNumber String
+  dateIssued     DateTime
+  dateExpiry     DateTime
+  placeIssued    String
+
+  documents EmployeeDocument[]
+
+  createdAt DateTime @default(now())
+
+  @@index([visaImmigrationId])
+}
+
+model EmployeePreviousResidenceVisa {
+  id                String                  @id @default(uuid())
+  visaImmigrationId String
+  visaImmigration   EmployeeVisaImmigration @relation(fields: [visaImmigrationId], references: [id], onDelete: Cascade)
+
+  visaNumber      String
+  issuedDate      DateTime
+  expiryDate      DateTime
+  visaPaymentDate DateTime?
+
+  residenceVisaApplicationType ResidenceVisaApplicationType?
+  residenceVisaValidityPeriod  String?
+
+  passportNumber      String?
+  passportDateIssued  DateTime?
+  passportDateExpiry  DateTime?
+  passportPlaceIssued String?
+
+  documents EmployeeDocument[]
+
+  createdAt DateTime @default(now())
+
+  @@index([visaImmigrationId])
+}
+
+model EmployeeEmergencyContact {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  emergencyContactName  String?
+  emergencyRelationship String?
+  emergencyAddress      String?
+  emergencyEmail        String?
+  emergencyOfficeNo     String?
+  emergencyMobileNo     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+model EmployeeLanguageSkill {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  language   String
+  speak      SkillLevel?
+  speakLevel ProficiencyLevel?
+  read       SkillLevel?
+  readLevel  ProficiencyLevel?
+  write      SkillLevel?
+  writeLevel ProficiencyLevel?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([employeeId, language])
+  @@index([employeeId])
+}
+
+model EmployeeComputerSkill {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  skillName   String
+  proficiency SkillLevel
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+model EmployeePreviousEmployment {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  companyName      String
+  employmentPeriod String
+  reasonOfLeaving  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+model EmployeeEducation {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  educationType EducationLevel
+  institution   String
+  yearFrom      DateTime
+  yearTo        DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+model EmployeePersonalReference {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  name             String
+  designation      String
+  contactNo        String
+  emailAddress     String?
+  isFormerEmployer Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+model EmployeeDocument {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  visaImmigrationId String?
+  visaImmigration   EmployeeVisaImmigration? @relation(fields: [visaImmigrationId], references: [id], onDelete: Cascade)
+
+  previousPassportId String?
+  previousPassport   EmployeePreviousPassport? @relation(fields: [previousPassportId], references: [id], onDelete: Cascade)
+
+  previousResidenceVisaId String?
+  previousResidenceVisa   EmployeePreviousResidenceVisa? @relation(fields: [previousResidenceVisaId], references: [id], onDelete: Cascade)
+
+  healthCheckHistories EmployeeHealthCheckHistory[]
+
+  documentType String
+  fileName     String
+  fileKey      String   @unique
+  fileSize     Int?
+  mimeType     String?
+  uploadedAt   DateTime @default(now())
+  isApproved   Boolean  @default(false)
+
+  notes String?
+
+  approvedBy String?
+  approvedAt DateTime?
+
+  contractEndDate DateTime?
+
+  @@index([employeeId])
+  @@index([visaImmigrationId])
+  @@index([documentType])
+  @@index([employeeId, documentType])
+  @@index([employeeId, documentType, contractEndDate])
+  @@index([previousPassportId])
+  @@index([previousResidenceVisaId])
+}
+
+model EmployeeRejoin {
+  id String @id @default(uuid())
+
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  employeeNo String
+
+  // Rejoin information
+  rejoinDate DateTime
+
+  // Previous details before leaving
+  previousInactiveDate    DateTime?
+  previousSubdivisionCode String?
+  previousDesignationId   String?
+
+  remarks String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+model EmployeeInternalTransfer {
+  id String @id @default(uuid())
+
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  employeeNo String
+
+  groupDateOfJoin DateTime // initial joining date in the company
+
+  // Transfer movement
+  fromSubdivisionCode String?
+  toSubdivisionCode   String?
+
+  fromDesignationId String?
+  toDesignationId   String?
+
+  previousInactiveDate DateTime?
+
+  transferDate DateTime // transfer date to other company
+
+  remarks String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+// Admin manages these — no schema change needed for new types
+model OfficialLetterType {
+  id           String   @id @default(uuid())
+  name         String   @unique // "Employment Letter"
+  code         String   @unique // "EMPLOYMENT_LETTER"
+  isActive     Boolean  @default(true)
+  allowedRoles String[] @default([]) // roles that can raise a request for this letter type
+  approverRole String? // role that approves (and signs) the generated letter
+  createdAt    DateTime @default(now())
+
+  requests OfficialLetterRequest[]
+}
+
+model OfficialLetterRequest {
+  id String @id @default(uuid())
+
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  divisionCode    String
+  subdivisionCode String
+
+  // relation instead of enum
+  letterTypeId String
+  letterType   OfficialLetterType @relation(fields: [letterTypeId], references: [id])
+
+  reason String?
+
+  // Who initiated the request (null = employee self-service)
+  initiatedBy     String?
+  initiatedByRole String?
+
+  status OfficialLetterStatus @default(PENDING_GENERATION)
+
+  // Division ER approval (kept for historical data, no longer used in flow)
+  erApprovedBy String?
+  erApprovedAt DateTime?
+
+  // HRBP approval (kept for historical data, no longer used in flow)
+  hrbpApprovedBy String?
+  hrbpApprovedAt DateTime?
+
+  // HR Ops letter generation
+  fileKey    String?
+  fileName   String?
+  fileSize   Int?
+  mimeType   String?
+  uploadedBy String?
+  uploadedAt DateTime?
+
+  // Approval — role determined dynamically by letterType.approverRole
+  approvedBy String?
+  approvedAt DateTime?
+
+  // Employee acknowledgement
+  isAcknowledged Boolean   @default(false)
+  acknowledgedAt DateTime?
+
+  // Rejection (HR Ops at generation, or the configured approver at approval)
+  rejectedBy      String?
+  rejectedByRole  String?
+  rejectedAt      DateTime?
+  rejectionReason String?
+
+  // Cancel / Withdraw (same shape as AdhocReview; user ids are plain strings like approvedBy/rejectedBy)
+  cancelWithdrawType            CancelWithdrawType?
+  cancelWithdrawStatus          CancelWithdrawStatus @default(NONE)
+  cancelWithdrawReason          String?
+  cancelWithdrawRequestedById   String?
+  cancelWithdrawRequestedByRole String?
+  cancelWithdrawRequestedAt     DateTime?
+  cancelWithdrawDecisionById    String?
+  cancelWithdrawDecisionAt      DateTime?
+  cancelWithdrawDecisionComment String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+  @@index([divisionCode, subdivisionCode])
+  @@index([status])
+}
+
+enum OfficialLetterStatus {
+  PENDING
+  PENDING_ER_APPROVAL
+  PENDING_HRBP_APPROVAL
+  PENDING_APPROVAL
+  PENDING_GENERATION
+  COMPLETED
+  REJECTED
+  CANCELLED
+}
+
+// HR Ops rejection of an onboarding allowance review. An open row (closedAt null)
+// blocks confirm-allowance-review until the Division ER / Head resubmits.
+model OnboardingAllowanceRejection {
+  id             String    @id @default(uuid())
+  candidateId    String
+  reason         String
+  rejectedBy     String
+  rejectedByRole String
+  rejectedAt     DateTime  @default(now())
+  closedAt       DateTime?
+  closedBy       String?
+
+  @@index([candidateId, closedAt])
+}

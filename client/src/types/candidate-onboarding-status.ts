@@ -1,0 +1,7 @@
+export enum CandidateOnboardingStatus {
+  PENDING = "PENDING",
+  APPROVED = "APPROVED",
+  REVERTED = "RETURNED",
+  CORRECTION_REQUESTED = "CORRECTION_REQUESTED",
+  TOTAL = "TOTAL",
+}

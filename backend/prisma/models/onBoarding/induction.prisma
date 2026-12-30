@@ -1,0 +1,316 @@
+// =======================
+// Induction Flow (New Joiner & Annual Refresher)
+// =======================
+
+enum InductionType {
+  NEW_JOINER
+  REFRESHER
+}
+
+enum InductionEmployeeStatus {
+  NOT_COMPLETED
+  COMPLETED
+}
+
+enum InductionBookingStatus {
+  NOT_BOOKED
+  BOOKING_REQUESTED
+  PENDING_CONFIRMATION
+  CONFIRMED
+  REASSIGNED
+  PENDING_CANCELLATION_APPROVAL
+}
+
+enum InductionAcknowledgmentStatus {
+  NOT_APPLICABLE
+  PENDING
+  ACKNOWLEDGED
+}
+
+enum InductionAttendanceStatus {
+  ATTENDED
+  NO_SHOW
+}
+
+enum InductionCancellationType {
+  ER_NOT_COMPLETED_RESCHEDULE
+  REVIEWER_CANCELLATION
+}
+
+enum InductionCancellationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Singleton configuration row ("default") managed by Onboarding Head / Super Admin
+// Note: refresherPeriodMonths can only be modified by Onboarding Head.
+model InductionSettings {
+  id String @id @default("default")
+
+  // Configurable Flow Toggles (analogous to BillingApprovalFlow)
+  requireReviewerApproval     Boolean @default(true)
+  requireEmployeeAcknowledgment Boolean @default(true)
+  slotSharingEnabled          Boolean @default(true)
+
+  // Configurable Limits & Timings
+  defaultMaxSubDivisionsPerSlot   Int @default(2)
+  advanceBookingWindowDays        Int @default(14)
+  cancellationCutoffDays          Int @default(1) // 1 to 2 days before session
+  day2ReminderWorkingDays         Int @default(2)
+  day5EscalationWorkingDays       Int @default(5)
+  weeklyReminderIntervalDays      Int @default(7)
+  reassignmentResponseWorkingDays Int @default(2)
+  refresherPeriodMonths           Int @default(12) // Default 12 months; Onboarding Head only
+
+  updatedBy String?  @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model InductionVenue {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique @db.VarChar(160)
+  description String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdBy   String?  @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  bookings InductionBooking[]
+}
+
+model InductionHoliday {
+  id        String   @id @default(uuid()) @db.Uuid
+  date      DateTime @unique @db.Date
+  name      String   @db.VarChar(160)
+  type      String   @default("PUBLIC_HOLIDAY") // PUBLIC_HOLIDAY | POYA_DAY | OTHER
+  createdBy String?  @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([date])
+}
+
+model InductionBlockedDate {
+  id        String   @id @default(uuid()) @db.Uuid
+  date      DateTime @unique @db.Date
+  reason    String?
+  createdBy String?  @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([date])
+}
+
+model InductionNotificationTemplate {
+  id                   String   @id @default(uuid()) @db.Uuid
+  eventKey             String   @unique @db.VarChar(80)
+  label                String   @db.VarChar(160)
+  subjectTemplate      String
+  emailBodyTemplate    String   @db.Text
+  inAppTitleTemplate   String
+  inAppMessageTemplate String   @db.Text
+  toRoles              String[] @default([])
+  ccRoles              String[] @default([])
+  toEmails             String[] @default([])
+  ccEmails             String[] @default([])
+  isActive             Boolean  @default(true)
+  updatedBy            String?  @db.Uuid
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model InductionSlot {
+  id                 String    @id @default(uuid()) @db.Uuid
+  slotDate           DateTime  @db.Date
+  startTime          String    @db.VarChar(10) // e.g. "09:00"
+  endTime            String    @db.VarChar(10) // e.g. "10:00"
+  maxSubDivisions    Int? // null = use InductionSettings.defaultMaxSubDivisionsPerSlot (or 1 if sharing disabled)
+  isActive           Boolean   @default(true)
+  isSessionCompleted Boolean   @default(false)
+  sessionCompletedAt DateTime?
+  sessionCompletedBy String?   @db.Uuid
+  notes              String?
+  createdBy          String?   @db.Uuid
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  bookings              InductionBooking[]
+  proposedReassignments InductionRequest[]             @relation("ReassignedSlot")
+  proposedReschedules   InductionCancellationRequest[] @relation("ProposedRescheduleSlot")
+
+  @@unique([slotDate, startTime, endTime])
+  @@index([slotDate, isActive])
+}
+
+model InductionBooking {
+  id              String                 @id @default(uuid()) @db.Uuid
+  slotId          String                 @db.Uuid
+  slot            InductionSlot          @relation(fields: [slotId], references: [id], onDelete: Restrict)
+  divisionCode    String
+  subdivisionCode String
+  venueId         String?                @db.Uuid
+  venue           InductionVenue?        @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  venueName       String
+  remark          String?
+  bookedById      String                 @db.Uuid
+  bookedByRole    String
+  status          InductionBookingStatus @default(PENDING_CONFIRMATION)
+
+  reviewerDecisionBy   String?   @db.Uuid
+  reviewerDecisionAt   DateTime?
+  reviewerReason       String?
+  reassignedFromSlotId String?   @db.Uuid
+  reassignedAt         DateTime?
+  reassignmentDeadline DateTime?
+  erRespondedAt        DateTime?
+  erRespondedBy        String?   @db.Uuid
+
+  requests             InductionRequest[]
+  cancellationRequests InductionCancellationRequest[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([slotId, status])
+  @@index([divisionCode, subdivisionCode])
+  @@index([status])
+}
+
+model InductionRequest {
+  id              String        @id @default(uuid()) @db.Uuid
+  candidateId     String?
+  candidate       Candidate?    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  employeeId      String?
+  employee        Employee?     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  personKey       String        @db.VarChar(100) // "EMP:<id>" or "CAND:<id>"
+  cycleKey        String        @db.VarChar(60)  // "NEW_JOINER" or "REFRESHER:YYYY-MM"
+  inductionType   InductionType
+  isExpat         Boolean       @default(false)
+  divisionCode    String
+  subdivisionCode String?
+  hrbpUserId      String?       @db.Uuid
+  hrbpHeadUserId  String?       @db.Uuid
+
+  triggerDate       DateTime
+  dueDate           DateTime
+  employeeStatus    InductionEmployeeStatus @default(NOT_COMPLETED)
+  bookingStatus     InductionBookingStatus  @default(NOT_BOOKED)
+  isOverdue         Boolean                 @default(false)
+  overdueNotifiedAt DateTime?
+
+  bookingId      String?           @db.Uuid
+  booking        InductionBooking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  proposedSlotId String?           @db.Uuid
+  proposedSlot   InductionSlot?    @relation("ReassignedSlot", fields: [proposedSlotId], references: [id], onDelete: SetNull)
+
+  requestedToBookAt        DateTime?
+  requestedToBookBy        String?   @db.Uuid
+  day2ReminderSentAt       DateTime?
+  day5EscalationSentAt     DateTime?
+  lastWeeklyReminderSentAt DateTime?
+
+  attendanceStatus InductionAttendanceStatus?
+  completionDate   DateTime?
+  completedBy      String?                    @db.Uuid
+
+  acknowledgmentStatus InductionAcknowledgmentStatus @default(NOT_APPLICABLE)
+  acknowledgedAt       DateTime?
+  acknowledgedBy       String?                       @db.Uuid
+  acknowledgedOnBehalf Boolean                       @default(false)
+  acknowledgmentToken  String?                       @unique
+
+  isManual          Boolean @default(false)
+  isArchivedHistory Boolean @default(false)
+
+  auditLogs            InductionAuditLog[]
+  reminderLogs         InductionReminderLog[]
+  cancellationRequests InductionCancellationRequest[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([personKey, cycleKey])
+  @@index([candidateId])
+  @@index([employeeId])
+  @@index([divisionCode, subdivisionCode])
+  @@index([employeeStatus, bookingStatus])
+  @@index([inductionType, isOverdue])
+  @@index([dueDate])
+}
+
+model InductionCancellationRequest {
+  id                String                      @id @default(uuid()) @db.Uuid
+  bookingId         String                      @db.Uuid
+  booking           InductionBooking            @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  requestId         String?                     @db.Uuid
+  request           InductionRequest?           @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  type              InductionCancellationType
+  status            InductionCancellationStatus @default(PENDING)
+  reason            String
+  proposedSlotId    String?                     @db.Uuid
+  proposedSlot      InductionSlot?              @relation("ProposedRescheduleSlot", fields: [proposedSlotId], references: [id], onDelete: SetNull)
+  proposedVenueName String?
+  proposedRemark    String?
+  requestedBy       String                      @db.Uuid
+  requestedByRole   String
+  reviewedBy        String?                     @db.Uuid
+  reviewedAt        DateTime?
+  reviewNotes       String?
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt
+
+  @@index([status, type])
+  @@index([bookingId])
+}
+
+model InductionAuditLog {
+  id        String            @id @default(uuid()) @db.Uuid
+  requestId String?           @db.Uuid
+  request   InductionRequest? @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  bookingId String?           @db.Uuid
+  slotId    String?           @db.Uuid
+  action    String            @db.VarChar(80)
+  actorId   String?           @db.Uuid
+  actorName String?
+  actorRole String?
+  reason    String?
+  metadata  Json?
+  createdAt DateTime          @default(now())
+
+  @@index([requestId])
+  @@index([bookingId])
+  @@index([createdAt])
+}
+
+model InductionReminderLog {
+  id              String           @id @default(uuid()) @db.Uuid
+  requestId       String           @db.Uuid
+  request         InductionRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  reminderType    String           @db.VarChar(80)
+  channel         String           @default("EMAIL_AND_IN_APP")
+  recipientRoles  String[]
+  recipientEmails String[]
+  ccEmails        String[]
+  status          String           @default("SENT")
+  errorMessage    String?
+  triggeredById   String?          @db.Uuid
+  sentAt          DateTime         @default(now())
+
+  @@index([requestId, reminderType])
+  @@index([sentAt])
+}
+
+model InductionSavedReport {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  name      String   @db.VarChar(120)
+  config    Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, name])
+  @@index([userId])
+}

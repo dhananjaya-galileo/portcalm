@@ -1,0 +1,79 @@
+model Notification {
+  id                String   @id @default(uuid())
+
+  userId            String   @db.Uuid
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  employeeId        String?
+  employee          Employee? @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  title             String
+  message           String
+  type              String
+  priority          String
+  isRead            Boolean  @default(false)
+  isPermanent       Boolean  @default(false)
+  isActionRequired  Boolean  @default(false)
+  actionUrl         String?
+  metadata          Json?
+
+  candidateName     String?
+  deadline          DateTime?
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  notificationAudits NotificationAudit[]
+
+  @@index([userId])
+  @@index([employeeId])
+  @@index([createdAt])
+  @@index([isRead])
+  @@index([type])
+  @@map("notifications")
+  @@index([isActionRequired])
+  @@index([deadline])
+
+}
+
+model NotificationPreference {
+  id            String   @id @default(uuid())
+
+  userId        String   @unique @db.Uuid
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  emailEnabled        Boolean  @default(true)
+  emailDigest         String   @default("instant")
+  inAppEnabled        Boolean  @default(true)
+
+  probationEnabled    Boolean  @default(true)
+  reviewEnabled       Boolean  @default(true)
+  announcementEnabled Boolean  @default(true)
+
+  quietHoursEnabled   Boolean  @default(false)
+  quietHoursStart     String?
+  quietHoursEnd       String?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("notification_preferences")
+}
+
+
+// Add notification history/audit
+model NotificationAudit {
+  id             String   @id @default(uuid())
+
+  notificationId String
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  event          String
+  metadata       Json?
+
+  createdAt      DateTime @default(now())
+
+  @@map("notification_audits")
+  @@index([notificationId])
+
+}

@@ -1,0 +1,18 @@
+model EmployeeLeHistory {
+  id String @id @default(uuid())
+
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  // Which visa (SELF or a specific dependent) this LE history entry belongs to —
+  // needed so LEP billing can attribute re-endorsement history to the right person.
+  visaImmigrationId String?
+  visaImmigration   EmployeeVisaImmigration? @relation(fields: [visaImmigrationId], references: [id], onDelete: SetNull)
+
+  leIssueDate DateTime
+
+  createdAt DateTime @default(now())
+
+  @@index([employeeId])
+  @@index([visaImmigrationId])
+}

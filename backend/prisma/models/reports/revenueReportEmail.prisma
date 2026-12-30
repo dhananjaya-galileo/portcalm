@@ -1,0 +1,44 @@
+// ─── Monthly HR / Visa Revenue Report Email ──────────────────────────────────
+//
+//  On the cut-off day each month the HR and Visa Revenue reports for the previous
+//  month are emailed (Excel + PDF) to the stakeholders configured by Super Admin.
+
+enum RevenueReportEmailTrigger {
+  SCHEDULED
+  MANUAL
+}
+
+enum RevenueReportEmailRunStatus {
+  QUEUED // email job added to the email queue, waiting for the worker
+  SUCCESS
+  FAILED
+}
+
+// Single settings row (id = "default")
+model RevenueReportEmailSetting {
+  id                 String   @id @default("default") @db.VarChar(32)
+  isActive           Boolean  @default(true)
+  cutoffDay          Int      @default(2) // day of month, 1–28
+  sendTime           String   @default("09:00") @db.VarChar(5) // HH:mm, server time
+  stakeholderUserIds String[] @db.Uuid
+  updatedBy          String?  @db.Uuid
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
+}
+
+model RevenueReportEmailRun {
+  id          String                      @id @default(uuid()) @db.Uuid
+  reportMonth String                      @db.VarChar(7) // "YYYY-MM" the report covers
+  trigger     RevenueReportEmailTrigger
+  status      RevenueReportEmailRunStatus
+  // [{ userId, name, email }] — one email to all of them (the mailer sends it as BCC)
+  recipients  Json                        @default("[]")
+  jobId       String?                     @db.VarChar(64) // email queue job
+  error       String?
+  sentAt      DateTime?                   @db.Timestamptz(6)
+  triggeredBy String?                     @db.Uuid
+  ranAt       DateTime                    @default(now()) @db.Timestamptz(6)
+
+  @@index([reportMonth, trigger])
+  @@index([ranAt])
+}

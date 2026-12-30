@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "Candidate"
+ADD COLUMN IF NOT EXISTS "inductionCompleted" BOOLEAN NOT NULL DEFAULT false,
+ADD COLUMN IF NOT EXISTS "inductionDate" TIMESTAMP(3);

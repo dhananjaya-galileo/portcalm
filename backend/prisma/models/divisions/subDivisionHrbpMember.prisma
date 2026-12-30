@@ -1,0 +1,21 @@
+// =======================
+// HRBP members per sub-division
+// =======================
+//
+// A sub-division has one HRBP Head (SubDivisions.hrbpHeadId) and any number of
+// HRBP members (this table). SubDivisions.hrbpId stays as the "primary" HRBP:
+// existing jobs and notifications still read it, and HRBP scope reads both
+// hrbpId and this table, so no data copy is needed.
+
+model SubDivisionHrbpMember {
+  id            String   @id @default(uuid()) @db.Uuid
+  subDivisionId String   @db.Uuid
+  userId        String   @db.Uuid
+  createdAt     DateTime @default(now())
+
+  subDivision SubDivisions @relation("SubDivisionHrbpMembers", fields: [subDivisionId], references: [id], onDelete: Cascade)
+  user        User         @relation("UserHrbpMemberships", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([subDivisionId, userId])
+  @@index([userId])
+}

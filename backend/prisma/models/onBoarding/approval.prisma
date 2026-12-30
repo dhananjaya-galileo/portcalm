@@ -1,0 +1,155 @@
+enum CandidateEventType {
+  ONBOARDING
+  DOCUMENT_REVIEW
+  CONTRACT_UPDATE
+  PROFILE_UPDATE
+  RESTAMPING
+  LE_REAPPLY
+  RE_ONBOARDING
+  OFFER_LETTER_CHANGE_REQUEST
+}
+
+enum OfferChangeType {
+  DATE_OF_JOINING
+  DESIGNATION
+  SALARY
+  CONTRACT_PERIOD
+  OTHER
+}
+
+model CandidateApprovalTemplate {
+  id        String             @id @default(uuid()) @db.Uuid
+  eventType CandidateEventType @unique
+  name      String
+  isActive  Boolean            @default(true)
+
+  steps              CandidateApprovalTemplateStep[]
+  candidateApprovals CandidateApproval[]
+}
+
+model CandidateApprovalTemplateStep {
+  id          String  @id @default(uuid()) @db.Uuid
+  templateId  String  @db.Uuid
+  stepOrder   Int
+  roleId      String  @db.Uuid
+  canSendBack Boolean @default(true)
+
+  role     Roles                     @relation(fields: [roleId], references: [id])
+  template CandidateApprovalTemplate @relation(fields: [templateId], references: [id])
+
+  candidateApprovals CandidateApproval[]
+
+  @@unique([templateId, stepOrder])
+}
+
+model CandidateEvent {
+  id          String             @id @default(uuid()) @db.Uuid
+  candidateId String
+  eventType   CandidateEventType
+  status      EventStatus        @default(PENDING)
+  createdBy   String             @db.Uuid
+  createdAt   DateTime           @default(now())
+
+  candidate Candidate @relation(fields: [candidateId], references: [id])
+
+  approval                 CandidateApproval?
+  restampRequests          CandidateRestampRequest[]
+  leReapplyRequest         CandidateLeReapplyRequest?
+  reOnboardingRequest      CandidateReOnboardingRequest?
+  offerLetterChangeRequest CandidateOfferLetterChangeRequest?
+}
+
+model CandidateLeReapplyRequest {
+  id                   String   @id @default(uuid()) @db.Uuid
+  eventId              String   @unique @db.Uuid
+  newCommencementDate  DateTime
+  contractPeriodYears  Int      // 1, 2, or 3
+  newContractEndDate   DateTime
+  isApplied            Boolean  @default(false)
+  createdAt            DateTime @default(now())
+
+  event CandidateEvent @relation(fields: [eventId], references: [id])
+}
+
+model CandidateReOnboardingRequest {
+  id        String   @id @default(uuid()) @db.Uuid
+  eventId   String   @unique @db.Uuid
+  reason    String
+  isApplied Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  event CandidateEvent @relation(fields: [eventId], references: [id])
+}
+
+model CandidateRestampRequest {
+  id                String   @id @default(uuid()) @db.Uuid
+  eventId           String   @db.Uuid
+  visaImmigrationId String
+
+  passportNumber      String
+  passportFullName    String
+  passportNationality String
+  passportPlaceIssued String
+  passportDateIssued  DateTime
+  passportDateExpiry  DateTime
+  passportComments    String?
+
+  documentFileKey  String?
+  documentFileName String?
+  documentFileSize Int?
+  documentMimeType String?
+
+  isApplied Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  event           CandidateEvent           @relation(fields: [eventId], references: [id])
+  visaImmigration CandidateVisaImmigration @relation(fields: [visaImmigrationId], references: [id])
+
+  @@index([eventId])
+  @@index([visaImmigrationId])
+}
+
+model CandidateOfferLetterChangeRequest {
+  id      String @id @default(uuid()) @db.Uuid
+  eventId String @unique @db.Uuid
+
+  changeType            OfferChangeType
+  requestedDetails      String
+  previousFormState     Json?
+  previousCandidateData Json?
+  rejectionReason       String?
+  rejectedBy            String?         @db.Uuid
+  rejectedAt            DateTime?
+  createdAt             DateTime        @default(now())
+
+  event CandidateEvent @relation(fields: [eventId], references: [id])
+}
+
+model CandidateApproval {
+  id          String         @id @default(uuid()) @db.Uuid
+  eventId     String         @unique @db.Uuid
+  templateId  String         @db.Uuid
+  currentStep Int
+  pendingAtId String         @db.Uuid
+  status      ApprovalStatus @default(PENDING)
+
+  event     CandidateEvent                @relation(fields: [eventId], references: [id])
+  template  CandidateApprovalTemplate     @relation(fields: [templateId], references: [id])
+  pendingAt CandidateApprovalTemplateStep @relation(fields: [pendingAtId], references: [id])
+
+  transactions CandidateApprovalTransaction[]
+}
+
+model CandidateApprovalTransaction {
+  id         String         @id @default(uuid()) @db.Uuid
+  approvalId String         @db.Uuid
+  stepOrder  Int
+  userId     String         @db.Uuid
+  action     ApprovalAction
+  actedBy    String         @db.Uuid
+  comment    String?
+  actedAt    DateTime       @default(now())
+
+  approval CandidateApproval @relation(fields: [approvalId], references: [id])
+  user     User              @relation("CandidateActedByUserRelation", fields: [actedBy], references: [id])
+}

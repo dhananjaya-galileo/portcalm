@@ -1,0 +1,18 @@
+// Admin manages these — defines, per document, which basic-salary range maps to which default final signatory
+model DocumentSignatoryRule {
+  id String @id @default(uuid())
+
+  documentName String // e.g. "Offer Letter", "Expat General Contract", "Local General Contract"
+
+  fromSalary   Decimal
+  toSalary     Decimal? // null = no upper bound ("and above")
+  currencyType String   @default("USD")
+
+  signatory String // e.g. "General Manager – HR / Manager HR / Senior Manager - HR", "General Manager", "CEO/COO"
+
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([documentName])
+}

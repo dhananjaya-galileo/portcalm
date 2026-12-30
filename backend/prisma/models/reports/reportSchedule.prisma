@@ -1,0 +1,53 @@
+enum ReportFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  CUSTOM
+}
+
+enum ReportScheduleRunStatus {
+  PENDING
+  QUEUED
+  SUCCESS
+  PARTIAL
+  FAILED
+}
+
+model ReportSchedule {
+  id             String          @id @default(uuid()) @db.Uuid
+  name           String          @db.VarChar(255)
+  reportKeys     String[]
+  filters        Json            @default("{}")
+  recipients     String[]
+  frequency      ReportFrequency
+  cronExpression String?         @db.VarChar(100)
+  scheduledTime  String          @default("09:00") @db.VarChar(5)
+  scheduledDay   Int?
+  timezone       String          @default("Asia/Colombo") @db.VarChar(64)
+  isActive       Boolean         @default(true)
+  lastRunAt      DateTime?       @db.Timestamptz(6)
+  nextRunAt      DateTime?       @db.Timestamptz(6)
+  createdBy      String          @db.Uuid
+  updatedBy      String?         @db.Uuid
+  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(6)
+
+  runs ReportScheduleRun[]
+
+  @@index([isActive, nextRunAt])
+  @@index([createdBy])
+}
+
+model ReportScheduleRun {
+  id         String                  @id @default(uuid()) @db.Uuid
+  scheduleId String                  @db.Uuid
+  schedule   ReportSchedule          @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  status           ReportScheduleRunStatus @default(PENDING)
+  rowCount         Int?
+  error            String?
+  deliveryDetails  Json?
+  ranAt            DateTime                @default(now()) @db.Timestamptz(6)
+
+  @@index([scheduleId])
+  @@index([ranAt])
+}

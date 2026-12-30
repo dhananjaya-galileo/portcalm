@@ -1,0 +1,21 @@
+model SupervisorMapping {
+  id             String   @id @default(uuid())
+
+  supervisorId   String   @db.Uuid   // because User.id is UUID
+  subordinateId  String             // because Employee.id is TEXT
+
+  divisionCode    String
+  subdivisionCode String
+  departmentId    String  
+
+  supervisor   User      @relation(fields: [supervisorId], references: [id])
+  subordinate  Employee  @relation(fields: [subordinateId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([supervisorId, subordinateId])
+  @@index([supervisorId])
+  @@index([subordinateId])
+  @@index([departmentId])
+
+}
